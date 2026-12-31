@@ -23,6 +23,12 @@ summary { cursor:pointer; font-weight:600; }
 details h3 { font-size:1rem; margin:1rem 0 0; }
 .shots { display:flex; gap:.75rem; overflow-x:auto; scroll-snap-type:x mandatory; padding-bottom:.5rem; }
 .shots img { width:13rem; max-width:none; height:auto; border-radius:.8rem; border:1px solid var(--muted); scroll-snap-align:start; margin:0; }
+.tabs { position:sticky; top:0; z-index:2; display:flex; gap:.25rem; background:var(--bg); padding:.6rem 0; margin-top:1.25rem; border-bottom:2px solid var(--text); }
+.tabs a { flex:1; text-align:center; padding:.6rem .2rem; border-radius:2rem; color:var(--text); text-decoration:none; font-weight:600; }
+.tabs a[aria-selected="true"] { background:var(--accent); color:var(--on); }
+.panel h2:first-child { margin-top:1.25rem; }
+.panel .shots { flex-wrap:wrap; justify-content:center; overflow:visible; margin-top:1.25rem; }
+.panel .shots img { width:calc(50% - .4rem); }
 </style>
 </head>
 <body>
@@ -30,13 +36,62 @@ details h3 { font-size:1rem; margin:1rem 0 0; }
 <img src="icon.svg" alt="">
 <h1>Gable Chat</h1>
 <p>Your WhatsApp and Telegram chats in one list. Everything stays on your phone.</p>
-<a class="get" href="#fdroid">Download with F-Droid</a>
+<a class="get" href="#install">Download with F-Droid</a>
 <a class="get" href="https://github.com/QuietMaple4827/gable-chat/releases/latest/download/GableChat.apk">Download APK</a>
 <p><small>F-Droid brings you updates. The APK doesn't update itself: for a new version, come back here and download it again.</small></p>
 <p><small>Android 14 or newer.</small></p>
 <p class="note"><strong>Before you start:</strong> this is not an official app. WhatsApp can ban a phone number for using it, possibly for good.</p>
-<details>
-<summary>What this app does, and the risk to your account</summary>
+<nav class="tabs" role="tablist" aria-label="About Gable Chat"><a role="tab" id="tab-install" aria-controls="install" href="#install">Install</a><a role="tab" id="tab-screens" aria-controls="screens" href="#screens">Screens</a><a role="tab" id="tab-guide" aria-controls="guide" href="#guide">Guide</a><a role="tab" id="tab-risk" aria-controls="risk" href="#risk">Risk</a></nav>
+<section class="panel" role="tabpanel" id="install" aria-labelledby="tab-install">
+<h2>With F-Droid (updates itself)</h2>
+<ol>
+<li>Install F-Droid from <a href="https://f-droid.org">f-droid.org</a> if you don't have it.</li>
+<li>On your phone, tap <a href="https://quietmaple4827.github.io/gable-chat/fdroid/repo?fingerprint=F60C602918AF9E9AA61CA3073C6FA815722CAEA9B89A2FB543FA63F342986270">add the Gable Chat source</a> and choose F-Droid. Then confirm.</li>
+<li>Search F-Droid for <em>Gable Chat</em> and install it.</li>
+</ol>
+<p>If the link doesn't open F-Droid: in F-Droid go to Settings, Repositories, add a new one, and paste this address:</p>
+<p style="word-break:break-all;user-select:all">https://quietmaple4827.github.io/gable-chat/fdroid/repo?fingerprint=F60C602918AF9E9AA61CA3073C6FA815722CAEA9B89A2FB543FA63F342986270</p>
+<p>Already installed it from the download button? F-Droid will update that copy; you don't need to reinstall.</p>
+<h2>Or install the APK</h2>
+<ol>
+<li>Tap <em>Download APK</em> on your phone, then open the file.</li>
+<li>If Android asks, allow your browser to install apps.</li>
+<li>Open Gable Chat and allow notifications.</li>
+</ol>
+</section>
+<section class="panel" role="tabpanel" id="screens" aria-labelledby="tab-screens">
+<div class="shots">
+<img src="shots/list-light.png" alt="Chat list, light" loading="lazy">
+<img src="shots/chat-light.png" alt="A chat with a reply and reactions, light" loading="lazy">
+<img src="shots/menu-light.png" alt="Reaction and reply menu, light" loading="lazy">
+<img src="shots/list-dark.png" alt="Chat list, dark" loading="lazy">
+<img src="shots/chat-dark.png" alt="A chat, dark" loading="lazy">
+<img src="shots/menu-dark.png" alt="Reaction and reply menu, dark" loading="lazy">
+</div>
+<p><small>Real screens with made-up chats.</small></p>
+</section>
+<section class="panel" role="tabpanel" id="guide" aria-labelledby="tab-guide">
+<h2>Set up</h2>
+<ol>
+<li>Create your own Telegram API ID and hash (free, once):
+<ol>
+<li>Go to <a href="https://my.telegram.org">my.telegram.org</a> and log in with your Telegram number. The code arrives in your Telegram app.</li>
+<li>Open <em>API development tools</em>, give the app any title and short name, pick <em>Android</em>, and save.</li>
+<li>Keep the <em>api_id</em> and <em>api_hash</em> to yourself.</li>
+</ol></li>
+<li>In Gable Chat, tap the three dots and enter the two values.</li>
+<li>Telegram: enter your number, then the code sent to your Telegram app.</li>
+<li>WhatsApp: enter your number, then type the pairing code into WhatsApp under <em>Linked devices &rarr; Link with phone number instead</em>.</li>
+<li>Tap <em>Allow running in background</em>.</li>
+</ol>
+<h2>Keep it working</h2>
+<ul>
+<li>Open WhatsApp at least every 14 days.</li>
+<li>Keep the official apps for calls.</li>
+<li>Received photos and videos are in <em>Pictures/OneBox</em>.</li>
+</ul>
+</section>
+<section class="panel" role="tabpanel" id="risk" aria-labelledby="tab-risk">
 <h3>What it does</h3>
 <ul>
 <li>Shows your WhatsApp and Telegram chats in one list.</li>
@@ -58,52 +113,20 @@ details h3 { font-size:1rem; margin:1rem 0 0; }
 <li>Telegram allows other apps, as long as you use your own API ID and follow its rules.</li>
 <li>This is a small personal project with no independent security review. The <a href="https://github.com/QuietMaple4827/gable-chat">source code</a> is public, so anyone can check it.</li>
 </ul>
-</details>
-<h2>What it looks like</h2>
-<div class="shots">
-<img src="shots/list-light.png" alt="Chat list, light" loading="lazy">
-<img src="shots/chat-light.png" alt="A chat with a reply and reactions, light" loading="lazy">
-<img src="shots/menu-light.png" alt="Reaction and reply menu, light" loading="lazy">
-<img src="shots/list-dark.png" alt="Chat list, dark" loading="lazy">
-<img src="shots/chat-dark.png" alt="A chat, dark" loading="lazy">
-<img src="shots/menu-dark.png" alt="Reaction and reply menu, dark" loading="lazy">
-</div>
-<p><small>Real screens with made-up chats. Swipe sideways to see more.</small></p>
-<h2>Install</h2>
-<ol>
-<li>Tap <em>Download APK</em> on your phone, then open the file.</li>
-<li>If Android asks, allow your browser to install apps.</li>
-<li>Open Gable Chat and allow notifications.</li>
-</ol>
-<h2 id="fdroid">Or get it through F-Droid (updates itself)</h2>
-<ol>
-<li>Install F-Droid from <a href="https://f-droid.org">f-droid.org</a> if you don't have it.</li>
-<li>On your phone, tap <a href="https://quietmaple4827.github.io/gable-chat/fdroid/repo?fingerprint=F60C602918AF9E9AA61CA3073C6FA815722CAEA9B89A2FB543FA63F342986270">add the Gable Chat source</a> and choose F-Droid. Then confirm.</li>
-<li>Search F-Droid for <em>Gable Chat</em> and install it.</li>
-</ol>
-<p>If the link doesn't open F-Droid: in F-Droid go to Settings, Repositories, add a new one, and paste this address:</p>
-<p style="word-break:break-all;user-select:all">https://quietmaple4827.github.io/gable-chat/fdroid/repo?fingerprint=F60C602918AF9E9AA61CA3073C6FA815722CAEA9B89A2FB543FA63F342986270</p>
-<p>Already installed it from the download button? F-Droid will update that copy; you don't need to reinstall.</p>
-<h2>Set up</h2>
-<ol>
-<li>Create your own Telegram API ID and hash (free, once):
-<ol>
-<li>Go to <a href="https://my.telegram.org">my.telegram.org</a> and log in with your Telegram number. The code arrives in your Telegram app.</li>
-<li>Open <em>API development tools</em>, give the app any title and short name, pick <em>Android</em>, and save.</li>
-<li>Keep the <em>api_id</em> and <em>api_hash</em> to yourself.</li>
-</ol></li>
-<li>In Gable Chat, tap the three dots and enter the two values.</li>
-<li>Telegram: enter your number, then the code sent to your Telegram app.</li>
-<li>WhatsApp: enter your number, then type the pairing code into WhatsApp under <em>Linked devices &rarr; Link with phone number instead</em>.</li>
-<li>Tap <em>Allow running in background</em>.</li>
-</ol>
-<h2>Keep it working</h2>
-<ul>
-<li>Open WhatsApp at least every 14 days.</li>
-<li>Keep the official apps for calls.</li>
-<li>Received photos and videos are in <em>Pictures/OneBox</em>.</li>
-</ul>
+</section>
 <p><small><a href="https://github.com/QuietMaple4827/gable-chat">Source code</a> (GPL-3.0)</small></p>
 </main>
+<script>
+// One panel at a time. Without scripts, everything simply shows.
+const panels=[...document.querySelectorAll('.panel')], tabs=[...document.querySelectorAll('.tabs a')];
+function show(id){
+  if(id==='fdroid') id='install';
+  const on=panels.find(p=>p.id===id)||panels[0];
+  panels.forEach(p=>p.hidden=p!==on);
+  tabs.forEach(t=>t.setAttribute('aria-selected',t.getAttribute('aria-controls')===on.id));
+}
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+show(location.hash.slice(1));
+</script>
 </body>
 </html>
