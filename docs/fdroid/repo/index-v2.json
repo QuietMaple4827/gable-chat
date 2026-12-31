@@ -1,0 +1,102 @@
+{
+  "repo": {
+    "name": {
+      "en-US": "Gable Chat"
+    },
+    "description": {
+      "en-US": "Updates for Gable Chat."
+    },
+    "icon": {
+      "en-US": {
+        "name": "/icons/icon.png",
+        "sha256": "17bd154e4894134643eaa73c7f3ca2d9e95ef500d537e97dbabd408bd69691ed",
+        "size": 4135
+      }
+    },
+    "address": "https://quietmaple4827.github.io/gable-chat/fdroid/repo",
+    "timestamp": 1798738532000
+  },
+  "packages": {
+    "io.github.quietmaple4827.gable": {
+      "metadata": {
+        "added": 1798738532000,
+        "categories": [
+          "Internet"
+        ],
+        "lastUpdated": 1798738532000,
+        "license": "GPL-3.0-only",
+        "sourceCode": "https://github.com/QuietMaple4827/gable-chat",
+        "webSite": "https://quietmaple4827.github.io/gable-chat/",
+        "name": {
+          "en-US": "Gable Chat"
+        },
+        "summary": {
+          "en-US": "WhatsApp and Telegram chats in one list, entirely on your phone"
+        },
+        "description": {
+          "en-US": "One chat list for WhatsApp and Telegram. Everything runs on your phone: no server, no analytics, no Google services.\n\nText, photos and videos, groups and notifications. The official apps stay installed for calls.\n\nGable Chat is an unofficial client, not affiliated with WhatsApp or Telegram. WhatsApp can ban a number for using unofficial apps.\n"
+        },
+        "icon": {
+          "en-US": {
+            "name": "/io.github.quietmaple4827.gable/en-US/icon_IugiLOTeSGlt9tashStSIWHI1ovkOaTw4JCM0zEd-F8=.png",
+            "sha256": "22e8222ce4de48696df6d6ac852b522161c8d68be439a4f0e0908cd3311df85f",
+            "size": 3144
+          }
+        },
+        "preferredSigner": "bf768b88d4e65bb58e9b6f5c9f3baa2d8872065b34230cff733b480d94f1c4ac"
+      },
+      "versions": {
+        "6c7bd6ac4cae7ccc9651266a6240631702ea441952019b7d5e014a03ce496ca5": {
+          "added": 1798738532000,
+          "file": {
+            "name": "/io.github.quietmaple4827.gable_3.apk",
+            "sha256": "6c7bd6ac4cae7ccc9651266a6240631702ea441952019b7d5e014a03ce496ca5",
+            "size": 34620986
+          },
+          "manifest": {
+            "nativecode": [
+              "arm64-v8a"
+            ],
+            "versionName": "1.1",
+            "versionCode": 3,
+            "usesSdk": {
+              "minSdkVersion": 34,
+              "targetSdkVersion": 37
+            },
+            "signer": {
+              "sha256": [
+                "bf768b88d4e65bb58e9b6f5c9f3baa2d8872065b34230cff733b480d94f1c4ac"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.WAKE_LOCK"
+              },
+              {
+                "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"
+              },
+              {
+                "name": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+              },
+              {
+                "name": "android.permission.RECEIVE_BOOT_COMPLETED"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
