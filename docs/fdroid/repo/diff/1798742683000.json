@@ -1,13 +1,79 @@
 {
   "repo": {
-    "timestamp": 1798743040000
+    "timestamp": 1798745352000
   },
   "packages": {
     "io.github.quietmaple4827.gable": {
       "metadata": {
-        "lastUpdated": 1798743040000
+        "lastUpdated": 1798745352000,
+        "description": {
+          "en-US": "All your chats, under one roof.\n\nOne chat list for WhatsApp and Telegram. Everything runs on your phone: no server, no analytics, no Google services.\n\nText, photos and videos, groups and notifications. The official apps stay installed for calls.\n\nGable Chat is an unofficial client, not affiliated with WhatsApp or Telegram. WhatsApp can ban a number for using unofficial apps.\n"
+        },
+        "icon": {
+          "en-US": {
+            "name": "/io.github.quietmaple4827.gable/en-US/icon_Ij5nkozK5EzghZxBjvlW8M-WJSP5H-aVs9ROFEHF7GE=.png",
+            "sha256": "223e67928ccae44ce0859c418ef956f0cf962523f91fe695b3d44e1441c5ec61",
+            "size": 12767
+          }
+        }
       },
       "versions": {
+        "a6aa778358f4ab674a4a044998c85b094e78a83aa8597b69e17b6e355d535537": {
+          "added": 1798745352000,
+          "file": {
+            "name": "/io.github.quietmaple4827.gable_10.apk",
+            "sha256": "a6aa778358f4ab674a4a044998c85b094e78a83aa8597b69e17b6e355d535537",
+            "size": 34735786
+          },
+          "manifest": {
+            "nativecode": [
+              "arm64-v8a"
+            ],
+            "versionName": "1.8",
+            "versionCode": 10,
+            "usesSdk": {
+              "minSdkVersion": 34,
+              "targetSdkVersion": 37
+            },
+            "signer": {
+              "sha256": [
+                "bf768b88d4e65bb58e9b6f5c9f3baa2d8872065b34230cff733b480d94f1c4ac"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.WAKE_LOCK"
+              },
+              {
+                "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.USE_BIOMETRIC"
+              },
+              {
+                "name": "android.permission.READ_CONTACTS"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"
+              },
+              {
+                "name": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+              },
+              {
+                "name": "android.permission.RECEIVE_BOOT_COMPLETED"
+              }
+            ]
+          }
+        },
         "663245aae7a95b9e0f30c1f89140058cf7b4a68d952a0253ad46db6222ee76d2": {
           "added": 1798743040000,
           "file": {

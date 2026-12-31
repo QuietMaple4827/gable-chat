@@ -5,7 +5,7 @@
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:windowBackground">@color/paper</item>
     </style>
-    <color name="harbor">#A84C25</color>
+    <color name="brand">#A84C25</color>
     <color name="accent">#A84C25</color>
     <color name="paper">#F4ECDD</color>
 </resources>

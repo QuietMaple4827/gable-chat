@@ -1,4 +1,4 @@
-package org.onebox.test;
+package io.github.quietmaple4827.gable;
 
 import java.util.HashMap;
 import java.util.Map;

@@ -1,4 +1,4 @@
-package org.onebox.test;
+package io.github.quietmaple4827.gable;
 
 import android.os.Handler;
 import android.os.Looper;
@@ -6,7 +6,7 @@ import android.os.Looper;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.onebox.wa.Wa;
+import io.github.quietmaple4827.gable.wa.Wa;
 
 import java.io.File;
 import java.util.LinkedHashMap;
@@ -77,6 +77,16 @@ final class WhatsAppConnector implements Connector {
                 last == null ? 0 : last.date);
     }
 
+    public void editText(Store.Chat chat, Store.Message message, String text) {
+        Wa.edit(chat.id, message.mid, text, chat.expiry);
+    }
+
+    @Override
+    public void loadPicture(Store.Chat chat) {
+        Wa.picture(chat.id, Avatars.file(service, chat.key).getPath());
+    }
+
+    @Override
     public void markRead(String chatId, List<Store.Message> messages) {
         Map<String, StringBuilder> bySender = new LinkedHashMap<>();
         for (Store.Message m : messages) {
@@ -176,13 +186,18 @@ final class WhatsAppConnector implements Connector {
                 case "edit":
                     store.setText(Store.key(tag(), o.getString("id")), o.getString("mid"), o.getString("text"));
                     break;
+                case "avatar":
+                    service.changed();
+                    break;
                 case "expiry":
                     store.set(Store.key(tag(), o.getString("id")), "expiry", o.getInt("seconds"));
                     break;
                 case "photo": {
                     File file = new File(o.getString("path"));
                     if (o.getBoolean("save")) {
-                        String saved = service.savePhoto(file, o.getString("name"));
+                        String saved = ConnectorService.pref(service, "save_photos", true)
+                                ? service.savePhoto(file, o.getString("name"))
+                                : service.keepPhoto(file, o.getString("name"));
                         if (saved != null) {
                             store.setPhoto(Store.key(tag(), o.getString("id")), o.getString("mid"), saved);
                         }

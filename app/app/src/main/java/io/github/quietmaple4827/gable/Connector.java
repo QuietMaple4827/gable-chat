@@ -1,4 +1,4 @@
-package org.onebox.test;
+package io.github.quietmaple4827.gable;
 
 import java.util.List;
 
@@ -15,9 +15,13 @@ interface Connector {
     void react(Store.Chat chat, Store.Message message, String emoji);
     /** Deletes one of your own messages for everyone in the chat. */
     void deleteForEveryone(Store.Chat chat, Store.Message message);
+    /** Changes the words of one of your own recent messages. */
+    void editText(Store.Chat chat, Store.Message message, String text);
     /** Sends text that quotes an earlier message. */
     void sendReply(Store.Chat chat, String text, Store.Message to);
     void loadHistory(String chatId);
+    /** Fetches the chat's profile picture into Avatars.file, empty if there is none. */
+    void loadPicture(Store.Chat chat);
     /** Deletes a one-to-one chat from the user's own account; the other person keeps theirs. */
     void deleteChat(Store.Chat chat, Store.Message last);
     /** Tells the service these incoming messages have been seen. */

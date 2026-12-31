@@ -1,4 +1,4 @@
-package org.onebox.test;
+package io.github.quietmaple4827.gable;
 
 import android.os.Build;
 import android.os.Handler;
@@ -23,10 +23,12 @@ final class TelegramConnector implements Connector {
     private int client;
     private static final class Photo {
         String chat, mid, saveName, extension = ".jpg";
+        boolean avatar;
     }
 
     private final Map<Integer, Photo> wantedPhotos = new HashMap<>();
     private final Map<Long, String> users = new HashMap<>();
+    private final Map<Long, String> phones = new HashMap<>();
     /** Channels are left out: showing them would require showing Telegram's ads. */
     private final Set<Long> channels = new HashSet<>();
     private String network = "networkTypeOther";
@@ -102,6 +104,13 @@ final class TelegramConnector implements Connector {
                 obj("inputMessageText", "text", obj("formattedText", "text", text))));
     }
 
+    public void editText(Store.Chat chat, Store.Message message, String text) {
+        send(obj("editMessageText", "chat_id", Long.parseLong(chat.id), "message_id", message.order,
+                "input_message_content",
+                obj("inputMessageText", "text", obj("formattedText", "text", text))));
+    }
+
+    @Override
     public void sendReply(Store.Chat chat, String text, Store.Message to) {
         send(obj("sendMessage", "chat_id", Long.parseLong(chat.id),
                 "reply_to", obj("inputMessageReplyToMessage", "message_id", to.order),
@@ -189,6 +198,11 @@ final class TelegramConnector implements Connector {
                 "remove_from_chat_list", true, "revoke", false, "@extra", "deleted:" + chat.key));
     }
 
+    public void loadPicture(Store.Chat chat) {
+        send(obj("getChat", "chat_id", Long.parseLong(chat.id), "@extra", "avatar:" + chat.key));
+    }
+
+    @Override
     public void markRead(String chatId, List<Store.Message> messages) {
         JSONArray ids = new JSONArray();
         for (Store.Message m : messages) ids.put(m.order);
@@ -205,6 +219,12 @@ final class TelegramConnector implements Connector {
             send(obj("searchUserByPhoneNumber", "phone_number", phone, "only_local", false,
                     "@extra", "lookup:" + phone));
         }
+    }
+
+    /** A person's number if Telegram shares it with you, or "". */
+    String phone(String userId) {
+        String known = phones.get(Long.parseLong(userId));
+        return known == null ? "" : known;
     }
 
     /** Starts (or finds) the private chat with a contact, then opens it. */
@@ -244,6 +264,7 @@ final class TelegramConnector implements Connector {
                 case "updateUser": {
                     JSONObject u = o.getJSONObject("user");
                     users.put(u.getLong("id"), fullName(u));
+                    phones.put(u.getLong("id"), u.optString("phone_number"));
                     if (u.optBoolean("is_contact")) contact(u);
                     return;
                 }
@@ -251,7 +272,9 @@ final class TelegramConnector implements Connector {
                     onNewChat(o.getJSONObject("chat"));
                     break;
                 case "chat":
-                    if (extra.equals("open")) {
+                    if (extra.startsWith("avatar:")) {
+                        wantAvatar(extra.substring("avatar:".length()), o.optJSONObject("photo"));
+                    } else if (extra.equals("open")) {
                         onNewChat(o);
                         service.openChat(Store.key(tag(), String.valueOf(o.getLong("id"))));
                     }
@@ -567,13 +590,38 @@ final class TelegramConnector implements Connector {
         }
     }
 
+    private void wantAvatar(String chatKey, JSONObject photo) throws JSONException {
+        if (photo == null) return;
+        JSONObject small = photo.getJSONObject("small");
+        Photo wanted = new Photo();
+        wanted.chat = chatKey;
+        wanted.avatar = true;
+        wantedPhotos.put(small.getInt("id"), wanted);
+        if (small.getJSONObject("local").optBoolean("is_downloading_completed")) {
+            onFile(small);
+        } else {
+            send(obj("downloadFile", "file_id", small.getInt("id"), "priority", 1, "offset", 0,
+                    "limit", 0, "synchronous", false));
+        }
+    }
+
     private void onFile(JSONObject file) throws JSONException {
         JSONObject local = file.getJSONObject("local");
         if (!local.optBoolean("is_downloading_completed")) return;
         Photo wanted = wantedPhotos.remove(file.getInt("id"));
         if (wanted == null) return;
         String path = local.getString("path");
-        if (wanted.saveName != null) {
+        if (wanted.avatar) {
+            try {
+                java.nio.file.Files.copy(new File(path).toPath(),
+                        Avatars.file(service, wanted.chat).toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                service.changed();
+            } catch (java.io.IOException ignored) {
+            }
+            return;
+        }
+        if (wanted.saveName != null && ConnectorService.pref(service, "save_photos", true)) {
             String saved = service.savePhoto(new File(path), wanted.saveName + wanted.extension);
             if (saved != null) path = saved;
         }

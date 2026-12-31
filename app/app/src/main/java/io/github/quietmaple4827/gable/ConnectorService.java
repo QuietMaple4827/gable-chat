@@ -1,4 +1,4 @@
-package org.onebox.test;
+package io.github.quietmaple4827.gable;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -50,6 +50,7 @@ public class ConnectorService extends Service {
     Store store;
     TelegramConnector telegram;
     WhatsAppConnector whatsapp;
+    SmsConnector sms;
     Listener listener;
     /** The chat on screen right now, which needs no notification. */
     String visibleChat;
@@ -65,6 +66,7 @@ public class ConnectorService extends Service {
     private final Runnable hourly = new Runnable() {
         public void run() {
             store.purge();
+            tidyPhotos();
             remindAboutWhatsApp();
             changed();
             handler.postDelayed(this, 60 * 60 * 1000);
@@ -90,13 +92,14 @@ public class ConnectorService extends Service {
         log("service started");
         // Without this the phone dozes, keepalives go out late and WhatsApp hangs up every minute.
         wakeLock = getSystemService(PowerManager.class)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "onebox:connection");
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "gable:connection");
         wakeLock.acquire();
 
         store = new Store(this);
         if (!prefs("app").contains("wa_opened")) whatsAppOpened();
         if (apiId() != 0) connectTelegram();
         whatsapp = new WhatsAppConnector(this);
+        sms = new SmsConnector(this);
 
         networkCallback = new ConnectivityManager.NetworkCallback() {
             @Override
@@ -138,8 +141,63 @@ public class ConnectorService extends Service {
         if (!lastNetwork.isEmpty()) telegram.setNetwork(lastNetwork);
     }
 
+    private final java.util.Set<String> pictureAsked = new java.util.HashSet<>();
+
+    /** Asks for a chat's picture once per run, and again only after a week. */
+    void wantPicture(Store.Chat chat) {
+        File kept = Avatars.file(this, chat.key);
+        if (kept.exists() && System.currentTimeMillis() - kept.lastModified() < 7 * DAY) return;
+        Connector c = connector(chat.service);
+        if (c == null || !c.ready() || !pictureAsked.add(chat.key)) return;
+        c.loadPicture(chat);
+    }
+
+    /** A yes or no setting. */
+    static boolean pref(android.content.Context context, String name, boolean unset) {
+        return context.getSharedPreferences("app", MODE_PRIVATE).getBoolean(name, unset);
+    }
+
+    /** Keeps a received file inside Gable, out of the gallery. Returns its path, or null. */
+    String keepPhoto(File from, String name) {
+        File dir = new File(getFilesDir(), "media");
+        dir.mkdirs();
+        File to = new File(dir, new File(name).getName());
+        try {
+            Files.copy(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            return to.getPath();
+        } catch (IOException e) {
+            error("Could not keep the photo");
+            return null;
+        }
+    }
+
+    /** Removes kept files whose messages are gone. */
+    private void tidyPhotos() {
+        File[] kept = new File(getFilesDir(), "media").listFiles();
+        if (kept == null) return;
+        java.util.Set<String> used = store.photos();
+        for (File f : kept) {
+            if (!used.contains(f.getPath())
+                    && System.currentTimeMillis() - f.lastModified() > 60 * 60 * 1000) f.delete();
+        }
+    }
+
+    /** Marks a chat's new messages read, telling the sender only if receipts are on. */
+    void seen(String key, List<Store.Message> messages) {
+        Store.Chat chat = store.chat(key);
+        if (chat == null || chat.unread == 0) return;
+        List<Store.Message> unseen = new ArrayList<>();
+        for (int i = messages.size() - 1; i >= 0 && unseen.size() < chat.unread; i--) {
+            if (!messages.get(i).out) unseen.add(messages.get(i));
+        }
+        Connector c = connector(chat.service);
+        if (c == null || !c.ready() || unseen.isEmpty()) return;
+        if (pref(this, "receipts", true)) c.markRead(chat.id, unseen);
+        store.set(key, "unread", 0);
+    }
+
     Connector connector(String tag) {
-        return tag.equals("WA") ? whatsapp : telegram;
+        return tag.equals("WA") ? whatsapp : tag.equals("SMS") ? sms : telegram;
     }
 
     /** Refreshes the screen soon; many updates in a row become one refresh. */
@@ -216,18 +274,57 @@ public class ConnectorService extends Service {
         // Delay only, never content.
         log(chat.service + " message, delay "
                 + (System.currentTimeMillis() / 1000 + clockOffset - sentAt) + "s");
-        if (key.equals(visibleChat) || chat.muted || chat.archived) return;
+        if (key.equals(visibleChat) || chat.muted || chat.quiet || chat.archived) return;
         getSystemService(NotificationManager.class).notify(key, 2,
                 new Notification.Builder(this, "messages")
                         .setSmallIcon(R.drawable.ic_bubble)
                         .setColor(0xFFA84C25)
                         .setContentTitle(chat.title)
-                        .setContentText(text)
+                        .setContentText(pref(this, "notify_text", true) ? text : "New message")
+                        .addAction(replyAction(key))
+                        .addAction(new Notification.Action.Builder(null, "Mark as read",
+                                notificationIntent("read", key, PendingIntent.FLAG_IMMUTABLE))
+                                .setAuthenticationRequired(true).build())
                         .setCategory(Notification.CATEGORY_MESSAGE)
                         .setVisibility(Notification.VISIBILITY_PRIVATE)
                         .setContentIntent(openApp("chat", key))
                         .setAutoCancel(true)
                         .build());
+    }
+
+    private PendingIntent notificationIntent(String action, String key, int mutability) {
+        Intent i = new Intent(this, ConnectorService.class).setAction(action)
+                .setData(Uri.parse("gable:" + Uri.encode(key))).putExtra("key", key);
+        return PendingIntent.getService(this, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | mutability);
+    }
+
+    private Notification.Action replyAction(String key) {
+        // Mutable so Android can add what was typed; the intent itself names this service only.
+        return new Notification.Action.Builder(null, "Reply",
+                notificationIntent("reply", key, PendingIntent.FLAG_MUTABLE))
+                .addRemoteInput(new android.app.RemoteInput.Builder("text").setLabel("Reply").build())
+                .setAuthenticationRequired(true)
+                .build();
+    }
+
+    private void fromNotification(Intent intent) {
+        String key = intent.getStringExtra("key");
+        Store.Chat chat = key == null ? null : store.chat(key);
+        if (chat == null) return;
+        Connector c = connector(chat.service);
+        if (c == null || !c.ready()) {
+            error("Not connected yet. Open Gable and try again.");
+            return;
+        }
+        if ("reply".equals(intent.getAction())) {
+            android.os.Bundle typed = android.app.RemoteInput.getResultsFromIntent(intent);
+            CharSequence text = typed == null ? null : typed.getCharSequence("text");
+            if (text == null || text.toString().trim().isEmpty()) return;
+            c.sendText(chat, text.toString().trim());
+        }
+        seen(key, store.messages(key));
+        dismiss(key);
+        changed();
     }
 
     /** Removes a chat from Gable only. */
@@ -240,7 +337,9 @@ public class ConnectorService extends Service {
     /** Drops everything stored for one service, after logging out of it. */
     void forget(String tag) {
         for (Store.Chat chat : store.chats()) {
-            if (chat.service.equals(tag)) dismiss(chat.key);
+            if (!chat.service.equals(tag)) continue;
+            dismiss(chat.key);
+            Avatars.file(this, chat.key).delete();
         }
         store.forget(tag);
         for (Contact c : contacts.values()) c.ids.remove(tag);
@@ -300,7 +399,7 @@ public class ConnectorService extends Service {
                         .build());
     }
 
-    /** Puts a received photo or video in Pictures/OneBox and returns its address, or null. */
+    /** Puts a received photo or video in Pictures/Gable and returns its address, or null. */
     String savePhoto(File from, String name) {
         ContentValues v = new ContentValues();
         v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
@@ -308,7 +407,7 @@ public class ConnectorService extends Service {
         v.put(MediaStore.Images.Media.MIME_TYPE, !video ? "image/jpeg"
                 : name.endsWith(".webm") ? "video/webm"
                 : name.endsWith(".mov") ? "video/quicktime" : "video/mp4");
-        v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/OneBox");
+        v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Gable");
         Uri uri = getContentResolver().insert(video
                 ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
                 : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
@@ -335,12 +434,14 @@ public class ConnectorService extends Service {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(hourly);
+        if (sms != null) sms.close();
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         super.onDestroy();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && intent.getAction() != null) fromNotification(intent);
         return START_STICKY;
     }
 

@@ -1,4 +1,4 @@
-package org.onebox.test;
+package io.github.quietmaple4827.gable;
 
 import android.content.ContentValues;
 import android.content.Context;
@@ -13,7 +13,7 @@ import java.util.List;
 final class Store extends SQLiteOpenHelper {
     static final class Chat {
         String key, service, id, title, lastText;
-        boolean group, muted, archived;
+        boolean group, muted, archived, pinned, quiet;
         long lastDate;
         int unread, expiry;
     }
@@ -29,7 +29,7 @@ final class Store extends SQLiteOpenHelper {
     }
 
     Store(Context context) {
-        super(context, "messages.db", null, 7);
+        super(context, "messages.db", null, 8);
     }
 
     @Override
@@ -43,6 +43,7 @@ final class Store extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX by_date ON messages(chat, date, seq)");
         createReactions(db);
         addAiColumns(db);
+        addOwnColumns(db);
     }
 
     @Override
@@ -53,6 +54,13 @@ final class Store extends SQLiteOpenHelper {
         if (from < 5) createReactions(db);
         if (from < 6) db.execSQL("ALTER TABLE messages ADD COLUMN reply TEXT");
         if (from < 7) addAiColumns(db);
+        if (from < 8) addOwnColumns(db);
+    }
+
+    /** Set from Gable itself; "muted" belongs to the service and gets overwritten. */
+    private static void addOwnColumns(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE chats ADD COLUMN pinned INTEGER DEFAULT 0");
+        db.execSQL("ALTER TABLE chats ADD COLUMN quiet INTEGER DEFAULT 0");
     }
 
     private static void createReactions(SQLiteDatabase db) {
@@ -269,7 +277,7 @@ final class Store extends SQLiteOpenHelper {
 
     private static final String CHATS = "SELECT c.key, c.service, c.id, c.title, c.is_group, c.unread,"
             + " c.expiry, c.muted, m.date,"
-            + " CASE WHEN m.photo IS NOT NULL AND m.text='' THEN CASE WHEN m.video THEN 'Video' ELSE 'Photo' END ELSE m.text END, m.sender, m.out, c.archived"
+            + " CASE WHEN m.photo IS NOT NULL AND m.text='' THEN CASE WHEN m.video THEN 'Video' ELSE 'Photo' END ELSE m.text END, m.sender, m.out, c.archived, c.pinned, c.quiet"
             + " FROM chats c LEFT JOIN messages m ON m.rowid ="
             + " (SELECT rowid FROM messages WHERE chat=c.key ORDER BY date DESC, seq DESC LIMIT 1)";
 
@@ -284,6 +292,8 @@ final class Store extends SQLiteOpenHelper {
         chat.expiry = c.getInt(6);
         chat.muted = c.getInt(7) != 0;
         chat.archived = c.getInt(12) != 0;
+        chat.pinned = c.getInt(13) != 0;
+        chat.quiet = c.getInt(14) != 0;
         chat.lastDate = c.getLong(8);
         String text = c.getString(9);
         if (text == null) text = "";
@@ -298,10 +308,20 @@ final class Store extends SQLiteOpenHelper {
         List<Chat> list = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(
                 CHATS + " WHERE c.ai=0 AND c.title<>'' AND (m.date IS NOT NULL OR (c.is_group=1 AND c.cleared=0))"
-                        + " ORDER BY m.date DESC, c.title", null)) {
+                        + " ORDER BY c.pinned DESC, m.date DESC, c.title", null)) {
             while (c.moveToNext()) list.add(read(c));
         }
         return list;
+    }
+
+    /** Every photo and video address a message still points to. */
+    java.util.Set<String> photos() {
+        java.util.Set<String> all = new java.util.HashSet<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT photo FROM messages WHERE photo IS NOT NULL", null)) {
+            while (c.moveToNext()) all.add(c.getString(0));
+        }
+        return all;
     }
 
     Chat chat(String key) {

@@ -1,3 +1,5 @@
+<img src="docs/icon.svg" width="72" alt="">
+
 # Gable Chat
 
 **All your chats, under one roof.** WhatsApp and Telegram together on Android. No server, no analytics, no Google services.

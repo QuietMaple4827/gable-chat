@@ -1,4 +1,4 @@
-package org.onebox.test;
+package io.github.quietmaple4827.gable;
 
 import android.content.Context;
 import android.content.res.Configuration;
@@ -79,9 +79,10 @@ final class Look {
     /** "WA" or "TG", with a different corner shape so color isn't the only cue. */
     TextView badge(String service) {
         boolean isWa = service.equals("WA");
-        TextView t = label(service, 11, isWa ? wa : tg, true);
+        int ink = isWa ? wa : service.equals("SMS") ? muted : tg;
+        TextView t = label(service, 11, ink, true);
         GradientDrawable d = shape(0, isWa ? 10 : 3);
-        d.setStroke(dp(1) + 1, isWa ? wa : tg);
+        d.setStroke(dp(1) + 1, ink);
         t.setBackground(d);
         t.setPadding(dp(6), dp(1), dp(6), dp(1));
         return t;

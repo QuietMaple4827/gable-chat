@@ -1,6 +1,6 @@
 plugins { id "com.android.application" }
 android {
-    namespace "org.onebox.test"
+    namespace "io.github.quietmaple4827.gable"
     compileSdk 37
     ndkVersion "30.0.16248370"
     buildToolsVersion "37.0.0"
@@ -8,8 +8,8 @@ android {
         applicationId "io.github.quietmaple4827.gable"
         minSdk 34
         targetSdk 37
-        versionCode 9
-        versionName "1.7"
+        versionCode 10
+        versionName "1.8"
     }
     // Not debuggable, so a computer on USB can't read the app's files. Signed with the
     // same key as before, so it installs over the old build and keeps the logins.

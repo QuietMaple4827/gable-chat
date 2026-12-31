@@ -1,4 +1,4 @@
-package org.onebox.test;
+package io.github.quietmaple4827.gable;
 
 import android.Manifest;
 import android.app.Activity;
@@ -29,6 +29,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -50,19 +51,45 @@ import java.util.function.Function;
 
 /** The screens: chat list, chat, new chat and settings. */
 public class MainActivity extends Activity implements ConnectorService.Listener {
-    private static final class Rows<T> extends BaseAdapter {
+    private static final class Rows<T> extends BaseAdapter implements AbsListView.OnScrollListener {
         List<T> items = new ArrayList<>();
         private final Function<T, View> view;
+        private boolean moving, waiting;
 
         Rows(Function<T, View> view) { this.view = view; }
-        void show(List<T> next) { items = next; notifyDataSetChanged(); }
+
+        /** Redraws now, or once the list stops moving: redrawing would cut a scroll short. */
+        void show(List<T> next) {
+            if (moving) {
+                pending = next;
+                waiting = true;
+                return;
+            }
+            items = next;
+            notifyDataSetChanged();
+        }
+
+        private List<T> pending;
+
+        @Override
+        public void onScrollStateChanged(AbsListView list, int state) {
+            moving = state != SCROLL_STATE_IDLE;
+            if (!moving && waiting) {
+                waiting = false;
+                show(pending);
+            }
+        }
+
+        @Override
+        public void onScroll(AbsListView list, int first, int visible, int total) { }
+
         public int getCount() { return items.size(); }
         public T getItem(int i) { return items.get(i); }
         public long getItemId(int i) { return i; }
         public View getView(int i, View old, ViewGroup parent) { return view.apply(items.get(i)); }
     }
 
-    private final LruCache<String, Bitmap> pictures = new LruCache<>(30);
+    private final LruCache<String, Bitmap> pictures = new LruCache<>(60);
     private Look look;
     private ConnectorService service;
     private FrameLayout root;
@@ -78,8 +105,16 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private TextView replyBar;
     private EditText replyBox;
     private boolean longPressed;
+    private Store.Message editing;
+    /** The screen that covers everything until you unlock, or null. */
+    private android.app.Dialog lockScreen;
+    private boolean asking;
+    private static boolean unlocked;
+    private static long leftAt;
+    private String callChat;
+    private boolean callVideo;
     private boolean waOpen, tgOpen;
-    private TextView waRow, tgRow;
+    private TextView waRow, tgRow, smsRow;
 
     private Rows<Store.Chat> chatRows;
     private Rows<Store.Message> messageRows;
@@ -113,6 +148,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             return WindowInsets.CONSUMED;
         });
         setContentView(root);
+        secure(getWindow());
         int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                 | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
         getWindow().getInsetsController().setSystemBarsAppearance(look.dark ? 0 : bars, bars);
@@ -144,9 +180,20 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     }
 
     @Override
+    protected void onDestroy() {
+        if (lockScreen != null) lockScreen.dismiss();
+        lockScreen = null;
+        super.onDestroy();
+    }
+
+    @Override
     protected void onStart() {
         super.onStart();
         bindService(new Intent(this, ConnectorService.class), connection, BIND_AUTO_CREATE);
+        secure(getWindow());
+        if (!setting("lock", false)) return;
+        // A short trip to the photo picker or a call doesn't lock again.
+        if (!unlocked || android.os.SystemClock.elapsedRealtime() - leftAt > 30_000) lock();
     }
 
     @Override
@@ -167,6 +214,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     protected void onStop() {
         if (service != null) service.listener = null;
         unbindService(connection);
+        if (lockScreen == null) leftAt = android.os.SystemClock.elapsedRealtime();
         super.onStop();
     }
 
@@ -198,6 +246,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         page = to;
         picked = null;
         replyTo = null;
+        editing = null;
         if (!to.equals("chat")) chatKey = null;
         if (service != null) service.visibleChat = null;
         render();
@@ -214,6 +263,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         page = "chat";
         picked = null;
         replyTo = null;
+        editing = null;
         built = "";
         Connector c = service.connector(chat.service);
         if (c != null) c.loadHistory(chat.id);
@@ -305,6 +355,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         ListView list = new ListView(this);
         list.setDivider(null);
         list.setAdapter(adapter);
+        if (adapter instanceof Rows) list.setOnScrollListener((Rows<?>) adapter);
         return list;
     }
 
@@ -351,7 +402,13 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private void buildChats() {
         search = "";
         LinearLayout screen = column();
-        LinearLayout head = header("Gable", 26, false);
+        LinearLayout head = header("", 1, false);
+        head.removeViewAt(0);
+        head.addView(logo(), gap(new LinearLayout.LayoutParams(look.dp(40), look.dp(40)), 8, 0));
+        LinearLayout brand = column();
+        brand.addView(look.serif("Gable Chat", 24, look.text));
+        brand.addView(look.label("All your chats, under one roof.", 13, look.muted, false));
+        head.addView(brand, gap(grow(), 10, 0));
         EditText find = look.field("Search chats", plainText());
         find.setVisibility(View.GONE);
         head.addView(iconButton("\u2315", "Search", 28, () -> {
@@ -374,7 +431,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         ruled(list);
         list.setOnItemClickListener((p, v, i, id) -> open(chatRows.getItem(i).key));
         list.setOnItemLongClickListener((p, v, i, id) -> {
-            confirmDelete(chatRows.getItem(i));
+            chatMenu(chatRows.getItem(i));
             return true;
         });
         swipeToDelete(list);
@@ -421,6 +478,12 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         if (service.telegram == null || !service.telegram.ready()) {
             addBanner("Telegram is not connected", "Settings", () -> go("settings"));
         }
+        if (!setting("tip_seen", false)) {
+            addBanner("Swipe a message right to reply. Press and hold it for more.", "Got it", () -> {
+                set("tip_seen", true);
+                render();
+            });
+        }
         List<Store.Chat> list = service.store.chats();
         if (search.isEmpty()) {
             long archived = list.stream().filter(c -> c.archived).count();
@@ -440,7 +503,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         ListView list = listView(chatRows);
         list.setOnItemClickListener((p, v, i, id) -> open(chatRows.getItem(i).key));
         list.setOnItemLongClickListener((p, v, i, id) -> {
-            confirmDelete(chatRows.getItem(i));
+            chatMenu(chatRows.getItem(i));
             return true;
         });
         swipeToDelete(list);
@@ -457,7 +520,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     /** The avatar with a small mark for the service: round green or square blue. */
     private View chatRow(Store.Chat c) {
         LinearLayout r = row(20, 10);
-        r.addView(look.avatar(c.title, 48));
+        r.addView(stamp(c, 48));
         LinearLayout middle = column();
         LinearLayout top = row(0, 0);
         TextView name = look.serif(c.title, 17, look.text);
@@ -475,7 +538,10 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         // Its own width, or the unread badge below squeezes it.
         end.addView(look.label(when(c.lastDate), 13, look.muted, false), natural());
         TextView via = look.label(c.service.toLowerCase(java.util.Locale.ROOT), 12, look.muted, false);
-        via.setContentDescription(c.service.equals("WA") ? "WhatsApp" : "Telegram");
+        via.setContentDescription(serviceName(c.service));
+        if (c.pinned || c.quiet) {
+            via.setText(via.getText() + (c.pinned ? " \u00b7 pinned" : "") + (c.quiet ? " \u00b7 muted" : ""));
+        }
         end.addView(via, natural());
         if (c.unread > 0) {
             TextView n = look.label(String.valueOf(c.unread), 12, look.on, true);
@@ -526,11 +592,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                     }
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL: {
-                        if (!swiping) {
-                            if (!longPressed) return false;
-                            v.setPressed(false);
-                            return true;
-                        }
+                        if (!swiping) return false;
                         swiping = false;
                         row.setTranslationX(0);
                         if (e.getActionMasked() == MotionEvent.ACTION_UP && e.getX() - x < -look.dp(96)) {
@@ -547,6 +609,12 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     /** Starts a reply to m, or with null drops the one in progress. */
     private void replyWith(Store.Message m) {
+        // A text message can't quote another one.
+        if (m != null && chatKey != null && chatKey.startsWith("SMS:")) return;
+        if (editing != null) {
+            editing = null;
+            replyBox.setText("");
+        }
         replyTo = m;
         if (m == null) {
             replyBar.setVisibility(View.GONE);
@@ -593,7 +661,12 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                         return swiping;
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL:
-                        if (!swiping) return false;
+                        if (!swiping) {
+                            // After a long press, lifting the finger must not also open a link.
+                            if (!longPressed) return false;
+                            v.setPressed(false);
+                            return true;
+                        }
                         swiping = false;
                         row.setTranslationX(0);
                         if (e.getActionMasked() == MotionEvent.ACTION_UP && dx > look.dp(64)) {
@@ -608,12 +681,14 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     }
 
     private void confirmDelete(Store.Chat chat) {
-        String service_ = chat.service.equals("WA") ? "WhatsApp" : "Telegram";
+        String service_ = serviceName(chat.service);
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
                 .setTitle("Delete chat with " + chat.title + "?")
                 .setNegativeButton("Cancel", null)
                 .setNeutralButton("From Gable only", (d, w) -> service.deleteHere(chat.key));
-        if (chat.group) {
+        if (chat.service.equals("SMS")) {
+            dialog.setMessage("This removes it from Gable. The texts stay in your SMS app.");
+        } else if (chat.group) {
             dialog.setMessage("This removes the messages from Gable. The group stays in "
                     + service_ + " and you remain a member.");
         } else {
@@ -640,7 +715,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         LinearLayout screen = column();
         LinearLayout head = header("", 1, true);
         head.removeViewAt(1);
-        head.addView(look.avatar(chat.title, 44));
+        head.addView(stamp(chat, 44));
         LinearLayout who = column();
         TextView name = look.serif(chat.title, 18, look.text);
         name.setSingleLine();
@@ -648,12 +723,21 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         who.addView(name);
         LinearLayout sub = row(0, 0);
         sub.addView(look.badge(chat.service));
-        String where = chat.service.equals("WA") ? "WhatsApp" : "Telegram";
+        String where = serviceName(chat.service);
+        if (chat.service.equals("SMS")) where += " \u00b7 not encrypted";
         if (chat.expiry > 0) where += " \u00b7 messages disappear";
         sub.addView(look.label(where, 12, look.muted, false),
                 gap(new LinearLayout.LayoutParams(-2, -2), 6, 0));
         who.addView(sub);
         head.addView(who, gap(grow(), 10, 0));
+        if (!chat.group) {
+            if (chat.service.equals("SMS")) {
+                head.addView(callButton(R.drawable.ic_call, "Call", () -> call(chat.key, false)));
+            } else {
+                head.addView(callButton(R.drawable.ic_video, "Video call", () -> call(chat.key, true)));
+                head.addView(callButton(R.drawable.ic_call, "Voice call", () -> call(chat.key, false)));
+            }
+        }
         screen.addView(head);
         View rule = new View(this);
         rule.setBackgroundColor(look.line);
@@ -680,6 +764,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 new Intent(MediaStore.ACTION_PICK_IMAGES), 2)),
                 new LinearLayout.LayoutParams(look.dp(48), look.dp(48)));
         compose.getChildAt(0).setContentDescription("Send a photo or video");
+        if (chat.service.equals("SMS")) compose.getChildAt(0).setVisibility(View.GONE);
         EditText message = replyBox = look.field("Message", InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         message.setMaxLines(5);
@@ -692,7 +777,10 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 service.error("Not connected yet. Your message is still in the box.");
                 return;
             }
-            if (replyTo == null) {
+            if (editing != null) {
+                if (!s.equals(editing.text)) c.editText(service.store.chat(chat.key), editing, s);
+                replyWith(null);
+            } else if (replyTo == null) {
                 c.sendText(service.store.chat(chat.key), s);
             } else {
                 c.sendReply(service.store.chat(chat.key), s, replyTo);
@@ -711,19 +799,10 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         Store.Chat chat = service.store.chat(chatKey);
         if (chat == null) return;
         messageRows.show(service.store.messages(chatKey));
-        if (!resumed) return;
+        if (!resumed || lockScreen != null) return;
         service.visibleChat = chatKey;
         service.dismiss(chatKey);
-        if (chat.unread == 0) return;
-        List<Store.Message> unseen = new ArrayList<>();
-        for (int i = messageRows.items.size() - 1; i >= 0 && unseen.size() < chat.unread; i--) {
-            if (!messageRows.items.get(i).out) unseen.add(messageRows.items.get(i));
-        }
-        Connector c = service.connector(chat.service);
-        if (c != null && c.ready() && !unseen.isEmpty()) {
-            c.markRead(chat.id, unseen);
-            service.store.set(chatKey, "unread", 0);
-        }
+        service.seen(chatKey, messageRows.items);
     }
 
     private View bubble(Store.Message m, Store.Chat chat) {
@@ -823,6 +902,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         Store.Chat chat = service.store.chat(chatKey);
         if (chat == null) return;
         boolean telegram = chat.service.equals("TG");
+        boolean sms = chat.service.equals("SMS");
         String[] choices = (telegram ? TG_EMOJI : WA_EMOJI).split(" ");
         if (!all) {
             choices = java.util.Arrays.copyOf(choices, 8);
@@ -863,7 +943,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             grid.addView(any, wide());
         }
         LinearLayout line = null;
-        for (int i = 0; i < choices.length; i++) {
+        for (int i = 0; !sms && i < choices.length; i++) {
             if (i % across == 0) {
                 line = row(0, 2);
                 grid.addView(line, wide());
@@ -895,9 +975,13 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         }
         if (!all) {
-            sheetRow(sheet, "\u21a9  Reply", look.text, () -> {
+            if (!sms) sheetRow(sheet, "\u21a9  Reply", look.text, () -> {
                 dialog.dismiss();
                 replyWith(m);
+            });
+            if (canEdit(chat, m)) sheetRow(sheet, "\u270e  Edit", look.text, () -> {
+                dialog.dismiss();
+                startEdit(m);
             });
             sheetRow(sheet, "\u29c9  Copy text", look.text, () -> {
                 dialog.dismiss();
@@ -920,6 +1004,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         window.setLayout(getResources().getDisplayMetrics().widthPixels - look.dp(20), -2);
         window.setGravity(Gravity.BOTTOM);
         window.getAttributes().y = look.dp(10);
+        secure(window);
         dialog.show();
     }
 
@@ -941,7 +1026,8 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 .setTitle("Delete message?")
                 .setMessage(telegram
                         ? "Delete for me removes it from your Telegram on all your devices."
-                        : "Delete here removes it from Gable only. It stays in WhatsApp.")
+                        : "Delete here removes it from Gable only. It stays in "
+                                + (chat.service.equals("SMS") ? "your SMS app." : "WhatsApp."))
                 .setNegativeButton("Cancel", null)
                 .setNeutralButton(telegram ? "Delete for me" : "Delete here", (d, w) -> {
                     if (telegram) {
@@ -954,7 +1040,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                     service.store.delete(chat.key, m.mid);
                     service.changed();
                 });
-        if (m.out) {
+        if (m.out && !chat.service.equals("SMS")) {
             builder.setPositiveButton("For everyone", (d, w) -> {
                 Connector c = service.connector(chat.service);
                 if (c == null || !c.ready()) {
@@ -1003,6 +1089,23 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     }
 
     private void view(String photo) {
+        if (!photo.startsWith("content:")) {
+            android.app.Dialog dialog = new android.app.Dialog(this,
+                    android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+            ImageView full = new ImageView(this);
+            try {
+                full.setImageBitmap(shrink(ImageDecoder.createSource(new File(photo)), 2400));
+            } catch (IOException e) {
+                service.error("Could not show that photo");
+                return;
+            }
+            full.setContentDescription("Photo. Tap to close.");
+            full.setOnClickListener(v -> dialog.dismiss());
+            dialog.setContentView(full);
+            secure(dialog.getWindow());
+            dialog.show();
+            return;
+        }
         try {
             startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(photo), "image/jpeg")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
@@ -1143,6 +1246,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         FrameLayout screen = new FrameLayout(this);
         screen.addView(player, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
         dialog.setContentView(screen);
+        secure(dialog.getWindow());
         dialog.show();
         player.start();
     }
@@ -1257,6 +1361,10 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                         gap(wide(), 0, 8));
             }
         }
+        smsRow = null;
+        if (SmsConnector.built(this)) {
+            smsRow = settingRow(connections, "SMS (test)", "", this::smsSwitch);
+        }
         tgRow = settingRow(connections, "Telegram", "", () -> {
             tgOpen = !tgOpen;
             built = "";
@@ -1269,44 +1377,58 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             inner.addView(tgStatus);
             telegramControls(inner);
         }
-
-        List<Store.AiUser> users = service.store.aiUsers();
-        if (!users.isEmpty()) {
-            section(body, "People who used Meta AI");
-            LinearLayout people = card(body);
-            for (Store.AiUser u : users) {
-                String number = u.phone.isEmpty() ? "" : "+" + u.phone;
-                String detail = (number.isEmpty() || number.equals(u.name) ? "" : number + "\n")
-                        + service.aiPlace(u.chat, u.name) + " \u00b7 " + when(u.date);
-                LinearLayout entry = column();
-                entry.addView(look.serif(u.name, 15, look.text));
-                entry.addView(look.label(detail, 14, look.muted, false));
-                listEntry(people, entry, "Copy", () -> {
-                    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
-                            android.content.ClipData.newPlainText("contact",
-                                    number.isEmpty() ? u.name : number));
-                    service.error("Copied");
-                });
-            }
+        if (!SmsConnector.built(this)) {
+            // Not released yet: shown greyed out, and does nothing.
+            View soon = (View) settingRow(connections, "SMS", "Coming soon", () -> { }).getParent();
+            soon.setClickable(false);
+            soon.setAlpha(0.45f);
         }
 
+        section(body, "Meta AI and Muse");
+        LinearLayout ai = card(body);
         List<Store.Chat> hidden = service.store.aiHidden();
-        if (!hidden.isEmpty()) {
-            section(body, "Blocked chats");
-            body.addView(look.label("Meta AI or Muse showed up, so their messages are thrown away.",
-                    14, look.muted, false), gap(wide(), 0, 0));
-            LinearLayout blocked = card(body);
-            for (Store.Chat chat : hidden) {
-                LinearLayout entry = column();
-                entry.addView(look.serif(chat.title.isEmpty() ? "Chat without a name" : chat.title,
-                        15, look.text));
-                listEntry(blocked, entry, "Allow", () -> {
-                    service.whatsapp.allowAi(chat.id);
-                    service.store.showAfterAi(chat.key);
-                    go("chats");
-                });
-            }
+        settingRow(ai, "Blocked chats", hidden.isEmpty() ? "None yet" : "", () -> { });
+        for (Store.Chat chat : hidden) {
+            LinearLayout entry = column();
+            entry.addView(look.serif(chat.title.isEmpty() ? "Chat without a name" : chat.title,
+                    15, look.text));
+            listEntry(ai, entry, "Allow", () -> {
+                service.whatsapp.allowAi(chat.id);
+                service.store.showAfterAi(chat.key);
+                go("chats");
+            });
         }
+        List<Store.AiUser> users = service.store.aiUsers();
+        settingRow(ai, "People seen using it", users.isEmpty() ? "None yet" : "", () -> { });
+        for (Store.AiUser u : users) {
+            String number = u.phone.isEmpty() ? "" : "+" + u.phone;
+            String detail = (number.isEmpty() || number.equals(u.name) ? "" : number + "\n")
+                    + service.aiPlace(u.chat, u.name) + " \u00b7 " + when(u.date);
+            LinearLayout entry = column();
+            entry.addView(look.serif(u.name, 15, look.text));
+            entry.addView(look.label(detail, 14, look.muted, false));
+            listEntry(ai, entry, "Copy", () -> {
+                getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
+                        android.content.ClipData.newPlainText("contact",
+                                number.isEmpty() ? u.name : number));
+                service.error("Copied");
+            });
+        }
+        body.addView(look.label("Gable blocks chats where it spots Meta AI. It can't tell if someone "
+                + "shares a chat with it privately.", 14, look.muted, false), gap(wide(), 0, 6));
+
+        section(body, "Privacy");
+        LinearLayout privacy = card(body);
+        settingRow(privacy, "Lock Gable", setting("lock", false) ? "On" : "Off", this::lockSwitch);
+        toggle(privacy, "Message text in notifications", "notify_text", true);
+        toggle(privacy, "Send read receipts", "receipts", true);
+        toggle(privacy, "Block screenshots", "no_shots", false);
+
+        section(body, "Chats");
+        LinearLayout chatsCard = card(body);
+        toggle(chatsCard, "Save photos to gallery", "save_photos", true);
+        settingRow(chatsCard, "Theme", new String[]{"Follow phone", "Light", "Dark"}[
+                getSharedPreferences("app", MODE_PRIVATE).getInt("theme", 0)], this::pickTheme);
 
         section(body, "Phone");
         LinearLayout phoneCard = card(body);
@@ -1315,11 +1437,15 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
                         .putExtra(Settings.EXTRA_CHANNEL_ID, "service")));
-        body.addView(look.label("Received photos are saved to Pictures/OneBox.", 14, look.muted, false),
-                gap(wide(), 0, 6));
         section(body, "About");
-        body.addView(look.label("All your chats, under one roof.", 14, look.muted, false),
-                gap(wide(), 0, 4));
+        LinearLayout brand = row(0, 0);
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        brand.addView(logo(), new LinearLayout.LayoutParams(look.dp(48), look.dp(48)));
+        LinearLayout words = column();
+        words.addView(look.serif("Gable Chat", 18, look.text));
+        words.addView(look.label("All your chats, under one roof.", 14, look.muted, false));
+        brand.addView(words, gap(grow(), 12, 0));
+        body.addView(brand, gap(wide(), 0, 6));
         LinearLayout about = card(body);
         settingRow(about, "Contact", "gablechat@fastmail.com \u203a", () -> {
             try {
@@ -1329,12 +1455,278 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 service.error("No email app found. Write to gablechat@fastmail.com");
             }
         });
+        String version = "";
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
+        }
+        settingRow(about, "Version", version, () -> { });
         body.addView(look.label("Made by Patrick with hopes of peace and privacy \ud83d\ude42", 14,
                 look.muted, false), gap(wide(), 0, 10));
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
         scroll.addView(body);
         screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(screen);
+    }
+
+    private static String serviceName(String tag) {
+        return tag.equals("WA") ? "WhatsApp" : tag.equals("SMS") ? "SMS" : "Telegram";
+    }
+
+    private void smsSwitch() {
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setNegativeButton("Cancel", null);
+        if (service.sms.ready()) {
+            dialog.setTitle("Turn SMS off?")
+                    .setMessage("This removes texts from Gable only. They stay in your SMS app.")
+                    .setPositiveButton("Turn off", (d, w) -> service.sms.turnOff());
+        } else {
+            dialog.setTitle("Show your texts in Gable?")
+                    .setMessage("Your current SMS app stays in charge and still gives the "
+                            + "notifications, so no text can get lost. Gable reads your texts and "
+                            + "contact names on this phone, and can reply.\n\nPlain text only for "
+                            + "now. SMS is not encrypted, and your mobile plan may charge for "
+                            + "texts.")
+                    .setPositiveButton("Turn on",
+                            (d, w) -> requestPermissions(SmsConnector.PERMISSIONS, 3));
+        }
+        dialog.show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] asked, int[] results) {
+        if (request == 4 && service != null && callChat != null) {
+            Store.Chat chat = service.store.chat(callChat);
+            callChat = null;
+            // Without the permission this still opens the chat in the other app.
+            if (chat != null) placeCall(chat, callVideo);
+            return;
+        }
+        if (request != 3 || service == null) return;
+        for (int result : results) {
+            if (result != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                service.error("SMS stays off. If Android didn't ask, open Gable's app info, tap "
+                        + "\u22ee and allow restricted settings, then try again.");
+                return;
+            }
+        }
+        if (results.length == 0) return;
+        service.sms.turnOn();
+        render();
+    }
+
+    private boolean setting(String name, boolean unset) {
+        return ConnectorService.pref(this, name, unset);
+    }
+
+    private void set(String name, boolean value) {
+        getSharedPreferences("app", MODE_PRIVATE).edit().putBoolean(name, value).apply();
+    }
+
+    private void toggle(LinearLayout card, String words, String name, boolean unset) {
+        settingRow(card, words, setting(name, unset) ? "On" : "Off", () -> {
+            set(name, !setting(name, unset));
+            secure(getWindow());
+            built = "";
+            render();
+        });
+    }
+
+    /** Keeps screenshots and the recent-apps picture blank when asked to. */
+    private void secure(android.view.Window window) {
+        if (setting("no_shots", false)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        setRecentsScreenshotEnabled(!setting("lock", false));
+    }
+
+    private void pickTheme() {
+        int[] modes = {android.app.UiModeManager.MODE_NIGHT_AUTO, android.app.UiModeManager.MODE_NIGHT_NO,
+                android.app.UiModeManager.MODE_NIGHT_YES};
+        new AlertDialog.Builder(this).setTitle("Theme")
+                .setItems(new String[]{"Follow phone", "Light", "Dark"}, (d, which) -> {
+                    getSharedPreferences("app", MODE_PRIVATE).edit().putInt("theme", which).apply();
+                    getSystemService(android.app.UiModeManager.class).setApplicationNightMode(modes[which]);
+                    built = "";
+                    render();
+                }).show();
+    }
+
+    private void lockSwitch() {
+        if (!getSystemService(android.app.KeyguardManager.class).isDeviceSecure()) {
+            service.error("Set a screen lock on your phone first.");
+            return;
+        }
+        boolean on = setting("lock", false);
+        // Prove it's you before turning it either way.
+        authenticate(() -> {
+            set("lock", !on);
+            unlocked = true;
+            leftAt = android.os.SystemClock.elapsedRealtime();
+            secure(getWindow());
+            built = "";
+            render();
+        });
+    }
+
+    private void lock() {
+        unlocked = false;
+        if (service != null) service.visibleChat = null;
+        if (lockScreen == null) {
+            android.app.Dialog cover = new android.app.Dialog(this,
+                    android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
+            LinearLayout middle = column();
+            middle.setGravity(Gravity.CENTER);
+            middle.setPadding(look.dp(32), 0, look.dp(32), 0);
+            middle.setBackgroundColor(look.bg);
+            middle.addView(logo(), new LinearLayout.LayoutParams(look.dp(80), look.dp(80)));
+            TextView title = look.serif("Gable Chat is locked", 20, look.text);
+            title.setGravity(Gravity.CENTER);
+            middle.addView(title, gap(wide(), 0, 16));
+            middle.addView(look.button("Unlock", true, this::unlock), gap(wide(), 0, 24));
+            cover.setContentView(middle);
+            cover.setOnCancelListener(d -> {
+                lockScreen = null;
+                moveTaskToBack(true);
+            });
+            secure(cover.getWindow());
+            cover.show();
+            lockScreen = cover;
+        }
+        unlock();
+    }
+
+    private void unlock() {
+        authenticate(() -> {
+            unlocked = true;
+            leftAt = android.os.SystemClock.elapsedRealtime();
+            if (lockScreen != null) lockScreen.dismiss();
+            lockScreen = null;
+            render();
+        });
+    }
+
+    /** Fingerprint, face or the phone's own PIN. */
+    private void authenticate(Runnable done) {
+        if (asking) return;
+        asking = true;
+        new android.hardware.biometrics.BiometricPrompt.Builder(this)
+                .setTitle("Unlock Gable Chat")
+                .setAllowedAuthenticators(
+                        android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK
+                        | android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                .build()
+                .authenticate(new android.os.CancellationSignal(), getMainExecutor(),
+                        new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                            @Override
+                            public void onAuthenticationSucceeded(
+                                    android.hardware.biometrics.BiometricPrompt.AuthenticationResult r) {
+                                asking = false;
+                                done.run();
+                            }
+
+                            @Override
+                            public void onAuthenticationError(int code, CharSequence words) {
+                                asking = false;
+                            }
+                        });
+    }
+
+    private void chatMenu(Store.Chat chat) {
+        new AlertDialog.Builder(this).setTitle(chat.title)
+                .setItems(new String[]{chat.pinned ? "Unpin" : "Pin to the top",
+                        chat.quiet ? "Unmute" : "Mute in Gable", "Delete chat"}, (d, which) -> {
+                    if (which == 2) {
+                        confirmDelete(chat);
+                        return;
+                    }
+                    service.store.set(chat.key, which == 0 ? "pinned" : "quiet",
+                            (which == 0 ? chat.pinned : chat.quiet) ? 0 : 1);
+                    if (which == 1 && !chat.quiet) service.dismiss(chat.key);
+                    service.changed();
+                }).show();
+    }
+
+    /** WhatsApp allows an edit for 15 minutes, Telegram for two days; text messages never. */
+    private boolean canEdit(Store.Chat chat, Store.Message m) {
+        if (!m.out || m.photo != null || chat.service.equals("SMS")) return false;
+        long age = System.currentTimeMillis() / 1000 + service.clockOffset - m.date;
+        return age < (chat.service.equals("WA") ? 15 * 60 : 48 * 60 * 60);
+    }
+
+    private void startEdit(Store.Message m) {
+        replyWith(null);
+        editing = m;
+        replyBar.setText("Editing your message   \u2715");
+        replyBar.setContentDescription("Editing your message. Tap to cancel.");
+        replyBar.setVisibility(View.VISIBLE);
+        replyBox.setText(m.text);
+        replyBox.setSelection(replyBox.length());
+        replyBox.requestFocus();
+        getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(replyBox, 0);
+    }
+
+    private View callButton(int icon, String words, Runnable action) {
+        android.widget.ImageButton b = new android.widget.ImageButton(this);
+        b.setImageResource(icon);
+        b.setImageTintList(android.content.res.ColorStateList.valueOf(look.text));
+        b.setBackgroundColor(0);
+        b.setContentDescription(words);
+        b.setOnClickListener(v -> action.run());
+        b.setLayoutParams(new LinearLayout.LayoutParams(look.dp(48), look.dp(48)));
+        return b;
+    }
+
+    /** Asks to read contacts the first time, so the call can start without another tap. */
+    private void call(String key, boolean video) {
+        Store.Chat chat = service.store.chat(key);
+        if (chat == null) return;
+        if (chat.service.equals("SMS")) {
+            String number = service.sms.address(chat);
+            if (number == null || !Calls.dial(this, number)) service.error("There's no number to call.");
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            callChat = key;
+            callVideo = video;
+            requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 4);
+            return;
+        }
+        placeCall(chat, video);
+    }
+
+    private void placeCall(Store.Chat chat, boolean video) {
+        String number = "";
+        if (chat.service.equals("TG")) {
+            if (service.telegram != null) number = service.telegram.phone(chat.id);
+        } else if (chat.id.endsWith("@s.whatsapp.net")) {
+            number = chat.id.substring(0, chat.id.indexOf('@'));
+        }
+        if (!number.isEmpty() && !number.startsWith("+")) number = "+" + number;
+        if (Calls.direct(this, chat.service, chat.id, number, video)) return;
+        if (Calls.openChat(this, chat.service, chat.id, number)) {
+            service.error("Tap the " + (video ? "video" : "call") + " button in this chat.");
+        } else {
+            service.error("Couldn't open " + serviceName(chat.service) + " for this person.");
+        }
+    }
+
+    /** Their picture, or their initials until there is one. */
+    private View stamp(Store.Chat chat, int size) {
+        service.wantPicture(chat);
+        Bitmap picture = Avatars.arch(this, chat.key, look.dp(size));
+        if (picture == null) return look.avatar(chat.title, size);
+        ImageView v = new ImageView(this);
+        v.setImageBitmap(picture);
+        v.setLayoutParams(new LinearLayout.LayoutParams(look.dp(size), look.dp(size)));
+        return v;
+    }
+
+    /** The roof over a speech bubble. */
+    private ImageView logo() {
+        ImageView v = new ImageView(this);
+        v.setImageResource(R.mipmap.ic_launcher);
+        v.setContentDescription("Gable Chat");
+        return v;
     }
 
     private void section(LinearLayout body, String title) {
@@ -1450,6 +1842,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         waStatus.setText("Status: " + service.whatsapp.state
                 + (service.whatsapp.stopReason.isEmpty() ? "" : "\n" + service.whatsapp.stopReason)
                 + (service.whatsapp.code.isEmpty() ? "" : "\n\nYour code: " + service.whatsapp.code));
+        if (smsRow != null) smsRow.setText(service.sms.ready() ? "On \u203a" : "Off");
         String wa = service.whatsapp.state;
         waRow.setText(wa.equals("connected") ? "Connected \u203a" : wa.equals("unlinked")
                 || wa.equals("loggedout") ? "Not linked" : wa.equals("stopped") ? "Stopped"

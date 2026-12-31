@@ -1,4 +1,4 @@
-module onebox/wa
+module gable/wa
 
 go 1.27.5
 

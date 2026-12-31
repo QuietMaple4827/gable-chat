@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 export PATH="$HOME/.local/go/bin:$HOME/go/bin:$PATH" GOTOOLCHAIN=local
 export ANDROID_HOME="$HOME/Android/Sdk" ANDROID_NDK_HOME="$HOME/Android/Sdk/ndk/30.0.16248370"
 mkdir -p ../app/app/libs
-gomobile bind -target=android/arm64 -androidapi 34 -javapkg org.onebox -trimpath -ldflags="-s -w" -o ../app/app/libs/wa.aar .
+gomobile bind -target=android/arm64 -androidapi 34 -javapkg io.github.quietmaple4827.gable -trimpath -ldflags="-s -w" -o ../app/app/libs/wa.aar .
 
 # gomobile still records this folder in the library, so overwrite it.
 aar="$(cd .. && pwd)/app/app/libs/wa.aar"
