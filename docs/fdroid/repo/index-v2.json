@@ -14,7 +14,7 @@
       }
     },
     "address": "https://quietmaple4827.github.io/gable-chat/fdroid/repo",
-    "timestamp": 1798741592000
+    "timestamp": 1798742683000
   },
   "packages": {
     "io.github.quietmaple4827.gable": {
@@ -31,7 +31,7 @@
           "en-US": "Gable Chat"
         },
         "summary": {
-          "en-US": "WhatsApp and Telegram chats in one list, entirely on your phone"
+          "en-US": "All your chats, under one roof"
         },
         "description": {
           "en-US": "One chat list for WhatsApp and Telegram. Everything runs on your phone: no server, no analytics, no Google services.\n\nText, photos and videos, groups and notifications. The official apps stay installed for calls.\n\nGable Chat is an unofficial client, not affiliated with WhatsApp or Telegram. WhatsApp can ban a number for using unofficial apps.\n"

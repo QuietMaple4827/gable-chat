@@ -1,6 +1,6 @@
 {
   "repo": {
-    "timestamp": 1798741592000,
+    "timestamp": 1798742683000,
     "version": 20002,
     "name": "Gable Chat",
     "icon": "icon.png",
@@ -29,7 +29,7 @@
           "description": "One chat list for WhatsApp and Telegram. Everything runs on your phone: no server, no analytics, no Google services.\n\nText, photos and videos, groups and notifications. The official apps stay installed for calls.\n\nGable Chat is an unofficial client, not affiliated with WhatsApp or Telegram. WhatsApp can ban a number for using unofficial apps.\n",
           "icon": "icon_IugiLOTeSGlt9tashStSIWHI1ovkOaTw4JCM0zEd-F8=.png",
           "name": "Gable Chat",
-          "summary": "WhatsApp and Telegram chats in one list, entirely on your phone"
+          "summary": "All your chats, under one roof"
         }
       }
     }

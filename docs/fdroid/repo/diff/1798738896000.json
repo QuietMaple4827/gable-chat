@@ -1,11 +1,14 @@
 {
   "repo": {
-    "timestamp": 1798741592000
+    "timestamp": 1798742683000
   },
   "packages": {
     "io.github.quietmaple4827.gable": {
       "metadata": {
-        "lastUpdated": 1798741592000
+        "lastUpdated": 1798741592000,
+        "summary": {
+          "en-US": "All your chats, under one roof"
+        }
       },
       "versions": {
         "09b7fc7eccc4c15126017c16fddefdb580189551f27cd27801cb61e072b44ceb": {

@@ -1,0 +1,14 @@
+{
+  "repo": {
+    "timestamp": 1798742683000
+  },
+  "packages": {
+    "io.github.quietmaple4827.gable": {
+      "metadata": {
+        "summary": {
+          "en-US": "All your chats, under one roof"
+        }
+      }
+    }
+  }
+}
