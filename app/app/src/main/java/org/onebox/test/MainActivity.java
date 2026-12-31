@@ -77,6 +77,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private Store.Message replyTo;
     private TextView replyBar;
     private EditText replyBox;
+    private boolean longPressed;
 
     private Rows<Store.Chat> chatRows;
     private Rows<Store.Message> messageRows;
@@ -534,7 +535,11 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                     }
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL: {
-                        if (!swiping) return false;
+                        if (!swiping) {
+                            if (!longPressed) return false;
+                            v.setPressed(false);
+                            return true;
+                        }
                         swiping = false;
                         row.setTranslationX(0);
                         if (e.getActionMasked() == MotionEvent.ACTION_UP && e.getX() - x < -look.dp(96)) {
@@ -583,6 +588,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                         x = e.getRawX();
                         y = e.getRawY();
                         swiping = false;
+                        longPressed = false;
                         return false;
                     case MotionEvent.ACTION_MOVE:
                         if (!swiping && dx > slop && dx > 2 * Math.abs(dy)) {
@@ -791,6 +797,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         b.addView(time, gravityEnd());
         // A long press anywhere on the bubble offers reactions.
         View.OnLongClickListener actions = v -> {
+            longPressed = true;
             messageActions(m, false);
             return true;
         };
@@ -1216,14 +1223,16 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                     + "contacts.", 14, look.muted, false));
             for (Store.AiUser u : users) {
                 String number = u.phone.isEmpty() ? "" : "+" + u.phone;
-                body.addView(look.button(u.name + (number.isEmpty() || number.equals(u.name)
+                Button person = look.button(u.name + (number.isEmpty() || number.equals(u.name)
                         ? "" : "\n" + number) + "\n" + service.aiPlace(u.chat, u.name) + " \u00b7 "
                         + when(u.date), false, () -> {
                             getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
                                     android.content.ClipData.newPlainText("contact",
                                             number.isEmpty() ? u.name : number));
                             service.error("Copied");
-                        }), gap(wide(), 0, 8));
+                        });
+                person.setMaxLines(8);
+                body.addView(person, gap(wide(), 0, 8));
             }
         }
 
