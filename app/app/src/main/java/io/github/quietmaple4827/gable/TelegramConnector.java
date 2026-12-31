@@ -539,7 +539,7 @@ final class TelegramConnector implements Connector {
         } else if (type.equals("messagePhoto")) {
             message.text = content.getJSONObject("caption").optString("text");
             message.photo = "";
-        } else if (type.equals("messageVideo")) {
+        } else if (type.equals("messageVideo") || type.equals("messageAnimation")) {
             message.text = content.getJSONObject("caption").optString("text");
             message.photo = "";
             message.video = true;
@@ -574,12 +574,13 @@ final class TelegramConnector implements Connector {
         add(m);
         boolean out = m.optBoolean("is_outgoing");
         JSONObject content = m.getJSONObject("content");
-        boolean photo = isType(m, "messagePhoto"), video = isType(m, "messageVideo");
+        boolean photo = isType(m, "messagePhoto"), gif = isType(m, "messageAnimation");
+        boolean video = gif || isType(m, "messageVideo");
         boolean large = video && videoFile(content).optLong("expected_size") > 64L << 20;
         if (!large) fetchMedia(m, out ? null : saveName(m));
         if (out) return;
         String text = photo ? "Photo " + content.getJSONObject("caption").optString("text")
-                : video ? "Video " + content.getJSONObject("caption").optString("text")
+                : video ? (gif ? "GIF " : "Video ") + content.getJSONObject("caption").optString("text")
                 : isType(m, "messageText") ? content.getJSONObject("text").getString("text")
                 : isType(m, "messageCall") ? callText(content, false)
                 : isType(m, "messageContactRegistered") ? "Joined Telegram" : "[not supported yet]";
@@ -600,7 +601,13 @@ final class TelegramConnector implements Connector {
     }
 
     private static JSONObject videoFile(JSONObject content) throws JSONException {
-        return content.getJSONObject("video").getJSONObject("video");
+        String kind = content.has("animation") ? "animation" : "video";
+        return media(content).getJSONObject(kind);
+    }
+
+    /** A video, or a GIF, which Telegram calls an animation. */
+    private static JSONObject media(JSONObject content) throws JSONException {
+        return content.getJSONObject(content.has("animation") ? "animation" : "video");
     }
 
     /** The gallery name, or null where the sender blocks saving or the media self-destructs. */
@@ -614,14 +621,14 @@ final class TelegramConnector implements Connector {
     /** Downloads a photo or video so it can be shown; saveName also puts it in the gallery. */
     private void fetchMedia(JSONObject m, String saveName) throws JSONException {
         JSONObject content = m.getJSONObject("content");
-        boolean video = isType(m, "messageVideo");
+        boolean video = isType(m, "messageVideo") || isType(m, "messageAnimation");
         if (!(video || isType(m, "messagePhoto")) || content.optBoolean("is_secret")
                 || !m.isNull("self_destruct_type")) return;
         Photo wanted = new Photo();
         JSONObject file;
         if (video) {
             file = videoFile(content);
-            String mime = content.getJSONObject("video").optString("mime_type");
+            String mime = media(content).optString("mime_type");
             wanted.extension = mime.contains("webm") ? ".webm"
                     : mime.contains("quicktime") ? ".mov" : ".mp4";
         } else {

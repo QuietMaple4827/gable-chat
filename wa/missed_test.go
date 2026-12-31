@@ -10,8 +10,8 @@ func TestCallText(t *testing.T) {
 	}{
 		{"timeout", false, "Missed voice call"},
 		{"ended", true, "Missed video call"},
-		{"accepted_elsewhere", false, ""},
-		{"rejected_elsewhere", true, ""},
+		{"accepted_elsewhere", false, "Voice call"},
+		{"rejected_elsewhere", true, "Declined video call"},
 		{"", false, "Incoming voice call"},
 	} {
 		if got := callText(c.reason, c.video); got != c.want {

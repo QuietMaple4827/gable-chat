@@ -1,6 +1,7 @@
 package wa
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -20,7 +21,7 @@ var (
 	rings  = map[string]ringing{}
 )
 
-// callText is what the chat says once a call is over, or "" if it was dealt with on the phone.
+// callText is what the chat says once a call is over.
 // An empty reason means WhatsApp never said how it ended.
 func callText(reason string, video bool) string {
 	kind := "voice call"
@@ -28,8 +29,10 @@ func callText(reason string, video bool) string {
 		kind = "video call"
 	}
 	switch reason {
-	case "accepted_elsewhere", "rejected_elsewhere":
-		return ""
+	case "accepted_elsewhere":
+		return strings.ToUpper(kind[:1]) + kind[1:]
+	case "rejected_elsewhere":
+		return "Declined " + kind
 	case "":
 		return "Incoming " + kind
 	}
@@ -54,7 +57,7 @@ func callOver(c *whatsmeow.Client, id, reason string) {
 	delete(rings, id)
 	ringMu.Unlock()
 	text := callText(reason, r.video)
-	if !ok || text == "" {
+	if !ok {
 		return
 	}
 	group := !r.meta.GroupJID.IsEmpty()
@@ -74,7 +77,9 @@ func callOver(c *whatsmeow.Client, id, reason string) {
 	}
 	emit(m{"t": "msg", "id": chat.String(), "mid": "call-" + id, "name": chatName, "group": group,
 		"sender": r.meta.CallCreator.ToNonAD().String(), "senderName": senderName, "out": false,
-		"ts": r.meta.Timestamp.Unix(), "text": text, "photo": false, "video": false, "live": true,
+		"ts": r.meta.Timestamp.Unix(), "text": text, "photo": false, "video": false,
+		// Only a call nobody took is news.
+		"live":  reason != "accepted_elsewhere" && reason != "rejected_elsewhere",
 		"reply": "", "expiry": 0, "muted": muted(c, chat)})
 }
 

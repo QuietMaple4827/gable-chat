@@ -435,7 +435,6 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         head.addView(logo(), gap(new LinearLayout.LayoutParams(look.dp(40), look.dp(40)), 8, 0));
         LinearLayout brand = column();
         brand.addView(look.heading("Gable Chat", 24, look.text));
-        brand.addView(look.label("All your chats, under one roof.", 13, look.muted, false));
         head.addView(brand, gap(grow(), 10, 0));
         EditText find = look.field("Search chats", plainText());
         find.setVisibility(View.GONE);
