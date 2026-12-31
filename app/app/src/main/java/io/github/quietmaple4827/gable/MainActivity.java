@@ -405,6 +405,8 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     // Chat list.
 
+    private TextView archivedRow;
+
     private void buildChats() {
         search = "";
         LinearLayout screen = column();
@@ -435,6 +437,13 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         screen.addView(rule, new LinearLayout.LayoutParams(-1, look.dp(2)));
         ListView list = listView(chatRows);
         ruled(list);
+        archivedRow = look.label("", 14, look.muted, false);
+        archivedRow.setPadding(look.dp(20), look.dp(18), look.dp(20), look.dp(18));
+        archivedRow.setOnClickListener(v -> go("archived"));
+        LinearLayout foot = column();
+        foot.addView(archivedRow, wide());
+        foot.setPadding(0, 0, 0, look.dp(72)); // so the + button never sits on it
+        list.addFooterView(foot, null, false);
         list.setOnItemClickListener((p, v, i, id) -> open(chatRows.getItem(i).key));
         list.setOnItemLongClickListener((p, v, i, id) -> {
             chatMenu(chatRows.getItem(i));
@@ -500,11 +509,13 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         List<Store.Chat> list = service.store.chats();
         if (search.isEmpty()) {
             long archived = list.stream().filter(c -> c.archived).count();
-            if (archived > 0) addBanner("Archived chats (" + archived + ")", "View", () -> go("archived"));
+            archivedRow.setText("Archived (" + archived + ")");
+            archivedRow.setVisibility(archived > 0 ? View.VISIBLE : View.GONE);
             list.removeIf(c -> c.archived);
         } else {
             // Searching looks everywhere, archived chats included.
             list.removeIf(c -> !c.title.toLowerCase().contains(search));
+            archivedRow.setVisibility(View.GONE);
         }
         chatRows.show(list);
     }
@@ -585,6 +596,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                         y = e.getY();
                         swiping = false;
                         int at = list.pointToPosition((int) x, (int) y);
+                        if (at >= chatRows.getCount()) at = -1; // the Archived line
                         chat = at < 0 ? null : chatRows.getItem(at);
                         row = at < 0 ? null : list.getChildAt(at - list.getFirstVisiblePosition());
                         return false;
@@ -1304,7 +1316,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         EditText find = look.field("Search contacts", plainText());
         screen.addView(find, inset());
         onType(find, this::fillNew);
-        screen.addView(look.button("New group", false, this::startGroup), inset());
+        LinearLayout.LayoutParams below = inset();
+        below.topMargin = look.dp(8);
+        screen.addView(look.button("New group", false, this::startGroup), below);
         contactRows = new Rows<>(this::contactRow);
         ListView list = listView(contactRows);
         list.setOnItemClickListener((p, v, i, id) -> pick(contactRows.getItem(i)));
@@ -1570,6 +1584,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
         section(body, "Chats");
         LinearLayout chatsCard = card(body);
+        toggle(chatsCard, "Profile photos in chats", "photos", false);
         toggle(chatsCard, "Save photos to gallery", "save_photos", true);
         settingRow(chatsCard, "Theme", new String[]{"Follow phone", "Light", "Dark"}[
                 getSharedPreferences("app", MODE_PRIVATE).getInt("theme", 0)], this::pickTheme);
@@ -1584,6 +1599,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                         .putExtra(Settings.EXTRA_CHANNEL_ID, "service")));
         section(body, "About");
         body.addView(banner(), gap(wide(), 0, 6));
+        body.addView(look.label("Free, with no paywalls and no ads. Gable works entirely on your "
+                + "phone. There is no Gable computer in between: it connects straight to "
+                + "WhatsApp and Telegram, and we never see your messages.", 14, look.text, false), gap(wide(), 0, 8));
         LinearLayout about = card(body);
         settingRow(about, "Contact", "gablechat@fastmail.com \u203a", () -> {
             try {
@@ -1880,6 +1898,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     /** Their picture, or their initials until there is one. */
     private View stamp(Store.Chat chat, int size) {
+        if (!setting("photos", false)) return look.avatar(chat.title, size);
         service.wantPicture(chat);
         Bitmap picture = Avatars.arch(this, chat.key, look.dp(size));
         if (picture == null) return look.avatar(chat.title, size);

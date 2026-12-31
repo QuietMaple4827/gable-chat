@@ -2,7 +2,7 @@
 
 # Gable Chat
 
-**All your chats, under one roof.** WhatsApp and Telegram together on Android. No server, no analytics, no Google services.
+**All your chats, under one roof.** WhatsApp and Telegram together on Android. Free, with no paywalls and no ads. It works entirely on your phone: no Gable computer in between, no tracking, no Google services.
 
 **Unofficial client.** Not affiliated with WhatsApp or Telegram. WhatsApp can ban a number for using unofficial apps. Use at your own risk.
 
