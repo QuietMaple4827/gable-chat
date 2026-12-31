@@ -590,12 +590,14 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         end.setGravity(Gravity.END);
         // Its own width, or the unread badge below squeezes it.
         end.addView(look.label(when(c.lastDate), 13, look.muted, false), natural());
-        TextView via = look.label(c.service.toLowerCase(java.util.Locale.ROOT), 12, look.muted, false);
-        via.setContentDescription(serviceName(c.service));
-        if (c.pinned || c.quiet) {
-            via.setText(via.getText() + (c.pinned ? " \u00b7 pinned" : "") + (c.quiet ? " \u00b7 muted" : ""));
-        }
-        end.addView(via, natural());
+        // The day of the week, which says more here than which service it is.
+        String under = c.lastDate == 0 ? ""
+                : DateFormat.format("EEE", new Date(c.lastDate * 1000)).toString();
+        if (c.pinned) under += " \u00b7 pinned";
+        if (c.quiet) under += " \u00b7 muted";
+        TextView day = look.label(under, 12, look.muted, false);
+        day.setContentDescription(under + ", " + serviceName(c.service));
+        end.addView(day, natural());
         if (c.unread > 0) {
             TextView n = look.label(String.valueOf(c.unread), 12, look.on, true);
             n.setGravity(Gravity.CENTER);
