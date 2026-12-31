@@ -1,0 +1,24 @@
+package org.onebox.test;
+
+import java.util.List;
+
+/** One messaging service. Each service (Telegram, WhatsApp, later Signal...) is one of these. */
+interface Connector {
+    /** Short tag shown next to each chat, e.g. "TG". */
+    String tag();
+    String name();
+    boolean ready();
+    void sendText(Store.Chat chat, String text);
+    void sendPhoto(Store.Chat chat, String path, int width, int height);
+    void sendVideo(Store.Chat chat, Video video);
+    void loadHistory(String chatId);
+    /** Deletes a one-to-one chat from the user's own account; the other person keeps theirs. */
+    void deleteChat(Store.Chat chat, Store.Message last);
+    /** Tells the service these incoming messages have been seen. */
+    void markRead(String chatId, List<Store.Message> messages);
+    /** Asks for the contact list; it arrives through ConnectorService.contact. */
+    void requestContacts();
+    /** Checks whether one chosen person, known by phone number, is on this service. */
+    void lookup(String phone);
+    void setNetwork(String type);
+}

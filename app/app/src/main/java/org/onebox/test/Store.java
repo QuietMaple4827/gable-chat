@@ -1,0 +1,202 @@
+package org.onebox.test;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Chats and messages, kept in the app's private storage. Used on the main thread only. */
+final class Store extends SQLiteOpenHelper {
+    static final class Chat {
+        String key, service, id, title, lastText;
+        boolean group, muted, archived;
+        long lastDate;
+        int unread, expiry;
+    }
+
+    static final class Message {
+        String mid, senderId, sender, text, photo;
+        long date, order;
+        boolean out, video;
+    }
+
+    Store(Context context) {
+        super(context, "messages.db", null, 4);
+    }
+
+    @Override
+    public void onCreate(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE chats(key TEXT PRIMARY KEY, service TEXT, id TEXT, title TEXT DEFAULT '',"
+                + " is_group INTEGER DEFAULT 0, unread INTEGER DEFAULT 0, expiry INTEGER DEFAULT 0,"
+                + " muted INTEGER DEFAULT 0, cleared INTEGER DEFAULT 0, archived INTEGER DEFAULT 0)");
+        db.execSQL("CREATE TABLE messages(chat TEXT, mid TEXT, date INTEGER, seq INTEGER, out INTEGER,"
+                + " sender_id TEXT, sender TEXT, text TEXT, photo TEXT, expires INTEGER DEFAULT 0, video INTEGER DEFAULT 0,"
+                + " PRIMARY KEY(chat, mid))");
+        db.execSQL("CREATE INDEX by_date ON messages(chat, date, seq)");
+    }
+
+    @Override
+    public void onUpgrade(SQLiteDatabase db, int from, int to) {
+        if (from < 2) db.execSQL("ALTER TABLE chats ADD COLUMN cleared INTEGER DEFAULT 0");
+        if (from < 3) db.execSQL("ALTER TABLE chats ADD COLUMN archived INTEGER DEFAULT 0");
+        if (from < 4) db.execSQL("ALTER TABLE messages ADD COLUMN video INTEGER DEFAULT 0");
+    }
+
+    static String key(String service, String id) {
+        return service + ":" + id;
+    }
+
+    /** Creates the chat if needed. */
+    String ensure(String service, String id) {
+        String key = key(service, id);
+        getWritableDatabase().execSQL("INSERT OR IGNORE INTO chats(key, service, id) VALUES(?,?,?)",
+                new Object[]{key, service, id});
+        return key;
+    }
+
+    void set(String chat, String column, Object value) {
+        getWritableDatabase().execSQL("UPDATE chats SET " + column + "=? WHERE key=?",
+                new Object[]{value, chat});
+    }
+
+    boolean has(String chat, String mid) {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT 1 FROM messages WHERE chat=? AND mid=?", new String[]{chat, mid})) {
+            return c.moveToFirst();
+        }
+    }
+
+    /** Adds or updates a message, keeping a photo already saved for it. */
+    void put(String chat, Message m, long expires) {
+        // Don't bring back what was deleted when a service sends old messages again.
+        if (m.date <= cleared(chat)) return;
+        ContentValues v = new ContentValues();
+        v.put("date", m.date);
+        v.put("seq", m.order);
+        v.put("out", m.out ? 1 : 0);
+        v.put("sender_id", m.senderId);
+        v.put("sender", m.sender);
+        v.put("text", m.text);
+        v.put("expires", expires);
+        v.put("video", m.video ? 1 : 0);
+        if (m.photo != null) v.put("photo", m.photo);
+        SQLiteDatabase db = getWritableDatabase();
+        if (db.update("messages", v, "chat=? AND mid=?", new String[]{chat, m.mid}) == 0) {
+            v.put("chat", chat);
+            v.put("mid", m.mid);
+            db.insert("messages", null, v);
+        }
+    }
+
+    void setText(String chat, String mid, String text) {
+        getWritableDatabase().execSQL("UPDATE messages SET text=? WHERE chat=? AND mid=?",
+                new Object[]{text, chat, mid});
+    }
+
+    void setPhoto(String chat, String mid, String photo) {
+        getWritableDatabase().execSQL("UPDATE messages SET photo=? WHERE chat=? AND mid=?",
+                new Object[]{photo, chat, mid});
+    }
+
+    void delete(String chat, String mid) {
+        getWritableDatabase().delete("messages", "chat=? AND mid=?", new String[]{chat, mid});
+    }
+
+    private long cleared(String chat) {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT cleared FROM chats WHERE key=?", new String[]{chat})) {
+            return c.moveToFirst() ? c.getLong(0) : 0;
+        }
+    }
+
+    /** Deletes a chat's messages here. It comes back if something newer arrives. */
+    void clear(String chat, long now) {
+        long upTo = now;
+        for (Message m : messages(chat)) upTo = Math.max(upTo, m.date);
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete("messages", "chat=?", new String[]{chat});
+        db.execSQL("UPDATE chats SET cleared=?, unread=0 WHERE key=?", new Object[]{upTo, chat});
+    }
+
+    void forget(String service) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete("messages", "chat IN (SELECT key FROM chats WHERE service=?)", new String[]{service});
+        db.delete("chats", "service=?", new String[]{service});
+    }
+
+    /** Removes disappearing messages whose time is up. */
+    void purge() {
+        getWritableDatabase().delete("messages", "expires>0 AND expires<?",
+                new String[]{String.valueOf(System.currentTimeMillis() / 1000)});
+    }
+
+    private static final String CHATS = "SELECT c.key, c.service, c.id, c.title, c.is_group, c.unread,"
+            + " c.expiry, c.muted, m.date,"
+            + " CASE WHEN m.photo IS NOT NULL AND m.text='' THEN CASE WHEN m.video THEN 'Video' ELSE 'Photo' END ELSE m.text END, m.sender, m.out, c.archived"
+            + " FROM chats c LEFT JOIN messages m ON m.rowid ="
+            + " (SELECT rowid FROM messages WHERE chat=c.key ORDER BY date DESC, seq DESC LIMIT 1)";
+
+    private static Chat read(Cursor c) {
+        Chat chat = new Chat();
+        chat.key = c.getString(0);
+        chat.service = c.getString(1);
+        chat.id = c.getString(2);
+        chat.title = c.getString(3);
+        chat.group = c.getInt(4) != 0;
+        chat.unread = c.getInt(5);
+        chat.expiry = c.getInt(6);
+        chat.muted = c.getInt(7) != 0;
+        chat.archived = c.getInt(12) != 0;
+        chat.lastDate = c.getLong(8);
+        String text = c.getString(9);
+        if (text == null) text = "";
+        String sender = c.getString(10);
+        if (c.getInt(11) != 0) text = "You: " + text;
+        else if (chat.group && sender != null && !sender.isEmpty()) text = sender + ": " + text;
+        chat.lastText = c.isNull(8) ? "" : text;
+        return chat;
+    }
+
+    List<Chat> chats() {
+        List<Chat> list = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                CHATS + " WHERE c.title<>'' AND (m.date IS NOT NULL OR (c.is_group=1 AND c.cleared=0))"
+                        + " ORDER BY m.date DESC, c.title", null)) {
+            while (c.moveToNext()) list.add(read(c));
+        }
+        return list;
+    }
+
+    Chat chat(String key) {
+        try (Cursor c = getReadableDatabase().rawQuery(CHATS + " WHERE c.key=?", new String[]{key})) {
+            return c.moveToFirst() ? read(c) : null;
+        }
+    }
+
+    /** The latest messages of a chat, oldest first. */
+    List<Message> messages(String chat) {
+        List<Message> list = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT * FROM (SELECT mid, date, seq, out,"
+                + " sender_id, sender, text, photo, video FROM messages WHERE chat=?"
+                + " ORDER BY date DESC, seq DESC LIMIT 300) ORDER BY date, seq", new String[]{chat})) {
+            while (c.moveToNext()) {
+                Message m = new Message();
+                m.mid = c.getString(0);
+                m.date = c.getLong(1);
+                m.order = c.getLong(2);
+                m.out = c.getInt(3) != 0;
+                m.senderId = c.getString(4);
+                m.sender = c.getString(5);
+                m.text = c.getString(6);
+                m.photo = c.getString(7);
+                m.video = c.getInt(8) != 0;
+                list.add(m);
+            }
+        }
+        return list;
+    }
+}

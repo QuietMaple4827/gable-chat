@@ -1,0 +1,5 @@
+One chat list for WhatsApp and Telegram. Everything runs on your phone: no server, no analytics, no Google services.
+
+Text, photos and videos, groups and notifications. The official apps stay installed for calls.
+
+Gable Chat is an unofficial client, not affiliated with WhatsApp or Telegram. WhatsApp can ban a number for using unofficial apps.

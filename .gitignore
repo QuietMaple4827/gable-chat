@@ -1,0 +1,13 @@
+third_party/
+*.log
+*/build/
+.gradle/
+local.properties
+*.aar
+*.so
+*-sources.jar
+JsonClient.java
+*.keystore
+*.jks
+config.yml
+keystore.p12
