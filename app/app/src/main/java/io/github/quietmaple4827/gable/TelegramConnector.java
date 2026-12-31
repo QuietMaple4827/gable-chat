@@ -214,6 +214,13 @@ final class TelegramConnector implements Connector {
     }
 
     @Override
+    public void setTimer(Store.Chat chat, int seconds) {
+        // Telegram answers with updateChatMessageAutoDeleteTime.
+        send(obj("setChatMessageAutoDeleteTime", "chat_id", Long.parseLong(chat.id),
+                "message_auto_delete_time", seconds));
+    }
+
+    @Override
     public void loadPicture(Store.Chat chat) {
         send(obj("getChat", "chat_id", Long.parseLong(chat.id), "@extra", "avatar:" + chat.key));
     }
@@ -284,6 +291,10 @@ final class TelegramConnector implements Connector {
                     if (u.optBoolean("is_contact")) contact(u);
                     return;
                 }
+                case "updateChatMessageAutoDeleteTime":
+                    store.set(chatKey(o.getLong("chat_id")), "expiry",
+                            o.getInt("message_auto_delete_time"));
+                    break;
                 case "updateNewChat":
                     onNewChat(o.getJSONObject("chat"));
                     break;
@@ -469,6 +480,7 @@ final class TelegramConnector implements Connector {
         String key = chatKey(id);
         Store store = service.store;
         store.set(key, "title", c.optString("title"));
+        store.set(key, "expiry", c.optInt("message_auto_delete_time"));
         store.set(key, "is_group", type.getString("@type").equals("chatTypePrivate") ? 0 : 1);
         store.set(key, "unread", c.optInt("unread_count"));
         JSONArray lists = c.optJSONArray("chat_lists");

@@ -751,6 +751,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         String where = serviceName(chat.service);
         if (chat.service.equals("SMS")) where += " \u00b7 not encrypted";
         if (chat.expiry > 0) where += " \u00b7 messages disappear";
+        if (chat.keep > 0) where += " \u00b7 Gable keeps " + span(chat.keep);
         sub.addView(look.label(where, 12, look.muted, false),
                 gap(new LinearLayout.LayoutParams(-2, -2), 6, 0));
         who.addView(sub);
@@ -1806,11 +1807,76 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             items.add("Block");
             actions.add(() -> confirmBlock(chat));
         }
+        if (!chat.service.equals("SMS")) {
+            items.add("Disappearing messages");
+            actions.add(() -> disappearing(chat));
+        }
         items.add("Delete chat");
         actions.add(() -> confirmDelete(chat));
         new AlertDialog.Builder(this).setTitle(chat.title)
                 .setItems(items.toArray(new String[0]), (d, which) -> actions.get(which).run())
                 .show();
+    }
+
+    private static String span(int seconds) {
+        if (seconds == 0) return "Off";
+        int days = seconds / 86400;
+        return days == 1 ? "1 day" : days + " days";
+    }
+
+    /** Two different things, so which one is chosen first. */
+    private void disappearing(Store.Chat chat) {
+        String where = serviceName(chat.service);
+        new AlertDialog.Builder(this).setTitle("Disappearing messages")
+                .setItems(new String[]{
+                        "For everyone, in " + where + " (" + span(chat.expiry) + ")",
+                        "Only in Gable (" + span(chat.keep) + ")"}, (d, which) -> {
+                    if (which == 0) timerForEveryone(chat);
+                    else timerHere(chat);
+                }).show();
+    }
+
+    private void timerForEveryone(Store.Chat chat) {
+        String where = serviceName(chat.service);
+        // The lengths each service accepts.
+        int[] seconds = chat.service.equals("WA") ? new int[]{0, 86400, 7 * 86400, 90 * 86400}
+                : new int[]{0, 86400, 7 * 86400, 30 * 86400};
+        String[] names = new String[seconds.length];
+        for (int i = 0; i < seconds.length; i++) names[i] = span(seconds[i]);
+        new AlertDialog.Builder(this).setTitle("New messages disappear for everyone after")
+                .setItems(names, (d, which) -> {
+                    Connector connector = service.connector(chat.service);
+                    if (connector == null || !connector.ready()) {
+                        service.error(where + " isn't connected");
+                    } else {
+                        connector.setTimer(chat, seconds[which]);
+                    }
+                }).show();
+    }
+
+    private void timerHere(Store.Chat chat) {
+        int[] seconds = {0, 86400, 7 * 86400, 30 * 86400};
+        String[] names = {"Keep everything", "Keep 1 day", "Keep 7 days", "Keep 30 days"};
+        new AlertDialog.Builder(this).setTitle("Gable removes older messages")
+                .setItems(names, (d, which) -> {
+                    Runnable apply = () -> {
+                        service.store.set(chat.key, "keep", seconds[which]);
+                        service.store.purge();
+                        service.changed();
+                    };
+                    if (seconds[which] == 0) {
+                        apply.run();
+                        return;
+                    }
+                    new AlertDialog.Builder(this).setTitle(names[which] + "?")
+                            .setMessage("Older messages in this chat are removed from Gable now, "
+                                    + "and newer ones as they age. " + serviceName(chat.service)
+                                    + ", the other person and photos saved to your gallery are "
+                                    + "not touched.")
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("OK", (again, w) -> apply.run())
+                            .show();
+                }).show();
     }
 
     private void confirmBlock(Store.Chat chat) {

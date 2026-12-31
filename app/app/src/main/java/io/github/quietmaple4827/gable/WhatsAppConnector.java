@@ -87,6 +87,11 @@ final class WhatsAppConnector implements Connector {
     }
 
     @Override
+    public void setTimer(Store.Chat chat, int seconds) {
+        Wa.setTimer(chat.id, seconds);
+    }
+
+    @Override
     public void loadPicture(Store.Chat chat) {
         Wa.picture(chat.id, Avatars.file(service, chat.key).getPath());
     }

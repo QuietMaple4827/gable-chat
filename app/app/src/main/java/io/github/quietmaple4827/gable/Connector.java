@@ -20,6 +20,8 @@ interface Connector {
     /** Sends text that quotes an earlier message. */
     void sendReply(Store.Chat chat, String text, Store.Message to);
     void loadHistory(String chatId);
+    /** Sets the service's own disappearing-message timer, for everyone in the chat. */
+    void setTimer(Store.Chat chat, int seconds);
     /** Blocks or unblocks the person on the account; tells the service once it has happened. */
     void block(Store.Chat chat, boolean on);
     /** Fetches the chat's profile picture into Avatars.file, empty if there is none. */

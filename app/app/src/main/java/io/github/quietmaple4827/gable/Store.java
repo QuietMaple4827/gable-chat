@@ -16,6 +16,8 @@ final class Store extends SQLiteOpenHelper {
         boolean group, muted, archived, pinned, quiet;
         long lastDate;
         int unread, expiry;
+        /** Gable's own timer: how long it keeps this chat's messages, in seconds; 0 is for good. */
+        int keep;
     }
 
     static final class Message {
@@ -29,7 +31,7 @@ final class Store extends SQLiteOpenHelper {
     }
 
     Store(Context context) {
-        super(context, "messages.db", null, 9);
+        super(context, "messages.db", null, 10);
     }
 
     @Override
@@ -45,6 +47,7 @@ final class Store extends SQLiteOpenHelper {
         addAiColumns(db);
         addOwnColumns(db);
         addBlocked(db);
+        addKeep(db);
     }
 
     @Override
@@ -57,6 +60,7 @@ final class Store extends SQLiteOpenHelper {
         if (from < 7) addAiColumns(db);
         if (from < 8) addOwnColumns(db);
         if (from < 9) addBlocked(db);
+        if (from < 10) addKeep(db);
     }
 
     /** Set from Gable itself; "muted" belongs to the service and gets overwritten. */
@@ -67,6 +71,10 @@ final class Store extends SQLiteOpenHelper {
 
     private static void addBlocked(SQLiteDatabase db) {
         db.execSQL("ALTER TABLE chats ADD COLUMN blocked INTEGER DEFAULT 0");
+    }
+
+    private static void addKeep(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE chats ADD COLUMN keep INTEGER DEFAULT 0");
     }
 
     private static void createReactions(SQLiteDatabase db) {
@@ -207,6 +215,9 @@ final class Store extends SQLiteOpenHelper {
     void put(String chat, Message m, long expires) {
         // Don't bring back what was deleted when a service sends old messages again.
         if (m.date <= cleared(chat)) return;
+        // Nor what Gable's own timer has already removed.
+        long keep = keep(chat);
+        if (keep > 0 && m.date < System.currentTimeMillis() / 1000 - keep) return;
         ContentValues v = new ContentValues();
         v.put("date", m.date);
         v.put("seq", m.order);
@@ -274,16 +285,27 @@ final class Store extends SQLiteOpenHelper {
         tidy();
     }
 
-    /** Removes disappearing messages whose time is up. */
-    void purge() {
-        getWritableDatabase().delete("messages", "expires>0 AND expires<?",
-                new String[]{String.valueOf(System.currentTimeMillis() / 1000)});
-        tidy();
+    /** Removes what has expired, by the service's timer or Gable's. True if anything went. */
+    boolean purge() {
+        String now = String.valueOf(System.currentTimeMillis() / 1000);
+        SQLiteDatabase db = getWritableDatabase();
+        int gone = db.delete("messages", "expires>0 AND expires<?", new String[]{now});
+        gone += db.delete("messages", "date < CAST(? AS INTEGER) - (SELECT keep FROM chats"
+                + " WHERE chats.key=messages.chat AND keep>0)", new String[]{now});
+        if (gone > 0) tidy();
+        return gone > 0;
+    }
+
+    private long keep(String chat) {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT keep FROM chats WHERE key=?", new String[]{chat})) {
+            return c.moveToFirst() ? c.getLong(0) : 0;
+        }
     }
 
     private static final String CHATS = "SELECT c.key, c.service, c.id, c.title, c.is_group, c.unread,"
             + " c.expiry, c.muted, m.date,"
-            + " CASE WHEN m.photo IS NOT NULL AND m.text='' THEN CASE WHEN m.video THEN 'Video' ELSE 'Photo' END ELSE m.text END, m.sender, m.out, c.archived, c.pinned, c.quiet"
+            + " CASE WHEN m.photo IS NOT NULL AND m.text='' THEN CASE WHEN m.video THEN 'Video' ELSE 'Photo' END ELSE m.text END, m.sender, m.out, c.archived, c.pinned, c.quiet, c.keep"
             + " FROM chats c LEFT JOIN messages m ON m.rowid ="
             + " (SELECT rowid FROM messages WHERE chat=c.key ORDER BY date DESC, seq DESC LIMIT 1)";
 
@@ -300,6 +322,7 @@ final class Store extends SQLiteOpenHelper {
         chat.archived = c.getInt(12) != 0;
         chat.pinned = c.getInt(13) != 0;
         chat.quiet = c.getInt(14) != 0;
+        chat.keep = c.getInt(15);
         chat.lastDate = c.getLong(8);
         String text = c.getString(9);
         if (text == null) text = "";
@@ -313,7 +336,7 @@ final class Store extends SQLiteOpenHelper {
     List<Chat> chats() {
         List<Chat> list = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(
-                CHATS + " WHERE c.ai=0 AND c.blocked=0 AND c.title<>'' AND (m.date IS NOT NULL OR (c.is_group=1 AND c.cleared=0))"
+                CHATS + " WHERE c.ai=0 AND c.blocked=0 AND c.title<>'' AND (m.date IS NOT NULL OR c.keep>0 OR (c.is_group=1 AND c.cleared=0))"
                         + " ORDER BY c.pinned DESC, m.date DESC, c.title", null)) {
             while (c.moveToNext()) list.add(read(c));
         }

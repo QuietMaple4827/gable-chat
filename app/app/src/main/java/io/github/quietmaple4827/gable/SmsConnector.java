@@ -228,6 +228,7 @@ final class SmsConnector implements Connector {
     @Override public void editText(Store.Chat c, Store.Message m, String text) { textOnly(); }
     @Override public void sendReply(Store.Chat c, String text, Store.Message to) { sendText(c, text); }
     @Override public void loadHistory(String chatId) { }
+    @Override public void setTimer(Store.Chat chat, int seconds) { }
     @Override public void block(Store.Chat chat, boolean on) { }
 
     /** The contact's own picture, from this phone. */

@@ -63,6 +63,14 @@ public class ConnectorService extends Service {
     private String lastNetwork = "";
     private boolean changePending;
 
+    /** So a timer runs out on time, not up to an hour late. */
+    private final Runnable minutely = new Runnable() {
+        public void run() {
+            if (store.purge()) changed();
+            handler.postDelayed(this, 60 * 1000);
+        }
+    };
+
     private final Runnable hourly = new Runnable() {
         public void run() {
             store.purge();
@@ -116,6 +124,7 @@ public class ConnectorService extends Service {
         getSystemService(ConnectivityManager.class)
                 .registerDefaultNetworkCallback(networkCallback, handler);
         handler.post(hourly);
+        handler.post(minutely);
     }
 
     private void setNetwork(String type) {
