@@ -49,3 +49,10 @@ code, .cols p { overflow-wrap:anywhere; }
   .cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(18rem,1fr)); gap:0 3rem; align-items:start; }
 }
 strong { font-weight:600; }
+.top { flex-wrap:wrap; }
+.gallery { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.5rem 1rem; }
+.gallery figure { margin:0; }
+.gallery img { width:100%; height:auto; border-radius:14px; border:1px solid var(--line); }
+.gallery figcaption { text-align:center; font-size:.85rem; color:var(--muted); margin-top:.4rem; }
+@media (min-width:60rem) { .gallery { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (max-width:30rem) { nav { gap:.8rem; font-size:.9rem; } }
