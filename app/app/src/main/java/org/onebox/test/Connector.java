@@ -13,6 +13,8 @@ interface Connector {
     void sendVideo(Store.Chat chat, Video video);
     /** Puts an emoji on a message; an empty one takes yours off. */
     void react(Store.Chat chat, Store.Message message, String emoji);
+    /** Deletes one of your own messages for everyone in the chat. */
+    void deleteForEveryone(Store.Chat chat, Store.Message message);
     void loadHistory(String chatId);
     /** Deletes a one-to-one chat from the user's own account; the other person keeps theirs. */
     void deleteChat(Store.Chat chat, Store.Message last);

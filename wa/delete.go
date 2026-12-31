@@ -39,3 +39,19 @@ func DeleteChat(chat, lastID string, lastFromMe bool, lastTimestamp int64) {
 		emit(m{"t": "deleted", "id": chat})
 	}()
 }
+
+// Revoke deletes one of your own messages for everyone in the chat.
+func Revoke(chat, id string) {
+	c := current()
+	jid, err := types.ParseJID(chat)
+	if c == nil || err != nil {
+		return
+	}
+	go func() {
+		if _, err := c.SendMessage(ctx, jid, c.BuildRevoke(jid, types.EmptyJID, id)); err != nil {
+			fail("WhatsApp did not delete the message: " + err.Error())
+			return
+		}
+		emit(m{"t": "revoke", "id": chat, "mid": id})
+	}()
+}

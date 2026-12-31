@@ -773,11 +773,49 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             choice.setOnClickListener(v -> pick.accept(mine ? "" : emoji));
             line.addView(choice, new LinearLayout.LayoutParams(0, -2, 1));
         }
+        if (!all) {
+            grid.addView(look.button("Delete message", false, () -> {
+                dialog.dismiss();
+                confirmDeleteMessage(chat, m);
+            }), gap(wide(), 0, 8));
+        }
         // Keeps the last row's emoji the same width as the rest.
         for (int i = choices.length; i % across != 0; i++) {
             line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         }
         dialog.show();
+    }
+
+    private void confirmDeleteMessage(Store.Chat chat, Store.Message m) {
+        boolean telegram = chat.service.equals("TG");
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle("Delete message?")
+                .setMessage(telegram
+                        ? "Delete for me removes it from your Telegram on all your devices."
+                        : "Delete here removes it from Gable only. It stays in WhatsApp.")
+                .setNegativeButton("Cancel", null)
+                .setNeutralButton(telegram ? "Delete for me" : "Delete here", (d, w) -> {
+                    if (telegram) {
+                        if (service.telegram == null || !service.telegram.ready()) {
+                            service.error("Not connected yet, so nothing was deleted.");
+                            return;
+                        }
+                        service.telegram.delete(chat, m, false);
+                    }
+                    service.store.delete(chat.key, m.mid);
+                    service.changed();
+                });
+        if (m.out) {
+            builder.setPositiveButton("For everyone", (d, w) -> {
+                Connector c = service.connector(chat.service);
+                if (c == null || !c.ready()) {
+                    service.error("Not connected yet, so nothing was deleted.");
+                    return;
+                }
+                c.deleteForEveryone(chat, m);
+            });
+        }
+        builder.show();
     }
 
     private static LinearLayout.LayoutParams natural() {

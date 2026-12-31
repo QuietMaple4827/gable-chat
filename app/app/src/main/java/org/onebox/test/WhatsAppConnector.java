@@ -59,6 +59,10 @@ final class WhatsAppConnector implements Connector {
         Wa.react(chat.id, m.out || m.senderId == null ? "" : m.senderId, m.mid, emoji);
     }
 
+    public void deleteForEveryone(Store.Chat chat, Store.Message m) {
+        Wa.revoke(chat.id, m.mid);
+    }
+
     public void loadHistory(String chatId) { }
 
     public void deleteChat(Store.Chat chat, Store.Message last) {

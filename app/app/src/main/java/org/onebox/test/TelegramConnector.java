@@ -138,6 +138,16 @@ final class TelegramConnector implements Connector {
         }
     }
 
+    public void deleteForEveryone(Store.Chat chat, Store.Message m) {
+        delete(chat, m, true);
+    }
+
+    /** Without everyone, the message goes from your own Telegram devices only. */
+    void delete(Store.Chat chat, Store.Message m, boolean everyone) {
+        send(obj("deleteMessages", "chat_id", Long.parseLong(chat.id),
+                "message_ids", new JSONArray().put(m.order), "revoke", everyone));
+    }
+
     /** Telegram reports the whole set of reactions each time, so replace what is stored. */
     private void reactions(String chat, String mid, JSONObject interaction) throws JSONException {
         service.store.clearReactions(chat, mid);
