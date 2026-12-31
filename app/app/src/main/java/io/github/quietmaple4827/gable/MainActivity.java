@@ -1438,14 +1438,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                         .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
                         .putExtra(Settings.EXTRA_CHANNEL_ID, "service")));
         section(body, "About");
-        LinearLayout brand = row(0, 0);
-        brand.setGravity(Gravity.CENTER_VERTICAL);
-        brand.addView(logo(), new LinearLayout.LayoutParams(look.dp(48), look.dp(48)));
-        LinearLayout words = column();
-        words.addView(look.serif("Gable Chat", 18, look.text));
-        words.addView(look.label("All your chats, under one roof.", 14, look.muted, false));
-        brand.addView(words, gap(grow(), 12, 0));
-        body.addView(brand, gap(wide(), 0, 6));
+        body.addView(banner(), gap(wide(), 0, 6));
         LinearLayout about = card(body);
         settingRow(about, "Contact", "gablechat@fastmail.com \u203a", () -> {
             try {
@@ -1721,7 +1714,31 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         return v;
     }
 
-    /** The roof over a speech bubble. */
+    /** Three arches over the name and the slogan. */
+    private View banner() {
+        LinearLayout banner = column();
+        banner.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout arches = row(0, 0);
+        float round = look.dp(14), foot = look.dp(3);
+        for (int color : new int[]{0xFFA84C25, 0xFFC99A3B, 0xFF1F8079}) {
+            View arch = new View(this);
+            android.graphics.drawable.GradientDrawable shape =
+                    new android.graphics.drawable.GradientDrawable();
+            shape.setColor(color);
+            shape.setCornerRadii(new float[]{round, round, round, round, foot, foot, foot, foot});
+            arch.setBackground(shape);
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(look.dp(28), look.dp(28));
+            size.setMargins(look.dp(5), 0, look.dp(5), 0);
+            arches.addView(arch, size);
+        }
+        banner.addView(arches, new LinearLayout.LayoutParams(-2, -2));
+        banner.addView(look.serif("Gable Chat", 24, look.text), new LinearLayout.LayoutParams(-2, -2));
+        banner.addView(look.label("All your chats, under one roof.", 14, look.muted, false),
+                new LinearLayout.LayoutParams(-2, -2));
+        return banner;
+    }
+
+    /** The app's icon. */
     private ImageView logo() {
         ImageView v = new ImageView(this);
         v.setImageResource(R.mipmap.ic_launcher);

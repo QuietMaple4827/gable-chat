@@ -35,8 +35,8 @@ final class Look {
         wa = dark ? 0xFF8FCF9A : 0xFF3F7A4A;
         tg = dark ? 0xFF8AB8E0 : 0xFF2F6690;
         stamps = dark
-                ? new int[]{0xFFD9794E, 0xFF8FAE8F, 0xFFDCB45C, 0xFF8AB8E0, 0xFFC99BBE, 0xFF6FBDB5}
-                : new int[]{0xFFA84C25, 0xFF4F6B52, 0xFFC99A3B, 0xFF2F6690, 0xFF7B4B6E, 0xFF1F6F6A};
+                ? new int[]{0xFFD9794E, 0xFF8FAE8F, 0xFFDCB45C, 0xFF8AB8E0, 0xFFBDB76B, 0xFF6FBDB5}
+                : new int[]{0xFFA84C25, 0xFF4F6B52, 0xFFC99A3B, 0xFF2F6690, 0xFF77702C, 0xFF1F6F6A};
     }
 
     int dp(int v) {

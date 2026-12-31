@@ -8,4 +8,5 @@
     <color name="brand">#A84C25</color>
     <color name="accent">#A84C25</color>
     <color name="paper">#F4ECDD</color>
+    <color name="icon_back">#FFFAF0</color>
 </resources>

@@ -1,2 +1,11 @@
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/ic_bubble" android:inset="30%" />
+<!-- Gable: three chats under one roof. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp"
+    android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="18" android:translateY="20.9" android:scaleX="0.72" android:scaleY="0.72">
+        <path android:strokeColor="#2B2420" android:strokeWidth="6" android:strokeLineCap="round"
+            android:strokeLineJoin="round" android:pathData="M17,42L50,17L83,42"/>
+        <path android:fillColor="#A84C25" android:pathData="M19,78V60a9.5,9.5 0,0 1,19 0v18z"/>
+        <path android:fillColor="#C99A3B" android:pathData="M40.5,78V52a9.5,9.5 0,0 1,19 0v26z"/>
+        <path android:fillColor="#1F8079" android:pathData="M62,78V60a9.5,9.5 0,0 1,19 0v18z"/>
+    </group>
+</vector>

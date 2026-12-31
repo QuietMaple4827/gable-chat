@@ -6,8 +6,11 @@ body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-u
 a { color:var(--accent); text-underline-offset:.2em; }
 h1,h2 { font-family:Georgia,"Noto Serif",serif; font-weight:600; line-height:1.15; }
 .top { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:1rem 0; border-bottom:1px solid var(--line); }
-.brand { display:flex; align-items:center; gap:.5rem; font:600 1.1rem Georgia,"Noto Serif",serif; color:var(--text); text-decoration:none; white-space:nowrap; }
-.brand img { width:28px; height:28px; }
+.brand { display:flex; flex-direction:column; gap:3px; font:600 1.2rem/1.2 Georgia,"Noto Serif",serif; color:var(--text); text-decoration:none; white-space:nowrap; }
+.arches { display:flex; gap:4px; }
+.arches i { width:13px; height:13px; border-radius:7px 7px 2px 2px; background:#a84c25; }
+.arches i:nth-child(2) { background:#c99a3b; }
+.arches i:nth-child(3) { background:#1f8079; }
 nav { display:flex; gap:1.1rem; font-size:.95rem; }
 nav a { color:var(--muted); text-decoration:none; padding:.3rem 0; border-bottom:2px solid transparent; }
 nav a[aria-current] { color:var(--text); border-bottom-color:var(--accent); }
