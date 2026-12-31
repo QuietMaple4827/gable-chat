@@ -6,12 +6,12 @@
         "size": 13191
       }
     },
-    "timestamp": 1798746774000
+    "timestamp": 1798748904000
   },
   "packages": {
     "io.github.quietmaple4827.gable": {
       "metadata": {
-        "lastUpdated": 1798746774000,
+        "lastUpdated": 1798748904000,
         "description": {
           "en-US": "All your chats, under one roof.\n\nOne chat list for WhatsApp and Telegram. Everything runs on your phone: no server, no analytics, no Google services.\n\nText, photos and videos, groups and notifications. The official apps stay installed for calls.\n\nGable Chat is an unofficial client, not affiliated with WhatsApp or Telegram. WhatsApp can ban a number for using unofficial apps.\n"
         },
@@ -24,6 +24,62 @@
         }
       },
       "versions": {
+        "8216c1734b6ba6b62930beaa7cef6ca9e17eeb1f4f5bc3b749d84767c638c9ef": {
+          "added": 1798748904000,
+          "file": {
+            "name": "/io.github.quietmaple4827.gable_12.apk",
+            "sha256": "8216c1734b6ba6b62930beaa7cef6ca9e17eeb1f4f5bc3b749d84767c638c9ef",
+            "size": 34809750
+          },
+          "manifest": {
+            "nativecode": [
+              "arm64-v8a"
+            ],
+            "versionName": "2.0",
+            "versionCode": 12,
+            "usesSdk": {
+              "minSdkVersion": 34,
+              "targetSdkVersion": 37
+            },
+            "signer": {
+              "sha256": [
+                "bf768b88d4e65bb58e9b6f5c9f3baa2d8872065b34230cff733b480d94f1c4ac"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.WAKE_LOCK"
+              },
+              {
+                "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.USE_BIOMETRIC"
+              },
+              {
+                "name": "android.permission.READ_CONTACTS"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"
+              },
+              {
+                "name": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+              },
+              {
+                "name": "android.permission.RECEIVE_BOOT_COMPLETED"
+              }
+            ]
+          }
+        },
         "87c555b07567de4881024c5c63dda53803365c9481cd14a3289e44d74f31a19c": {
           "added": 1798746774000,
           "file": {

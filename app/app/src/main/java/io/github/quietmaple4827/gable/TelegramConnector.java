@@ -198,6 +198,22 @@ final class TelegramConnector implements Connector {
                 "remove_from_chat_list", true, "revoke", false, "@extra", "deleted:" + chat.key));
     }
 
+    public void block(Store.Chat chat, boolean on) {
+        // A one-to-one chat has the same number as the person.
+        send(obj("setMessageSenderBlockList",
+                "sender_id", obj("messageSenderUser", "user_id", Long.parseLong(chat.id)),
+                "block_list", on ? obj("blockListMain") : null,
+                "@extra", (on ? "block:" : "unblock:") + chat.key));
+    }
+
+    void createGroup(String title, java.util.List<String> ids) {
+        org.json.JSONArray people = new org.json.JSONArray();
+        for (String id : ids) people.put(Long.parseLong(id));
+        send(obj("createNewBasicGroupChat", "user_ids", people, "title", title,
+                "message_auto_delete_time", 0, "@extra", "newgroup"));
+    }
+
+    @Override
     public void loadPicture(Store.Chat chat) {
         send(obj("getChat", "chat_id", Long.parseLong(chat.id), "@extra", "avatar:" + chat.key));
     }
@@ -271,6 +287,16 @@ final class TelegramConnector implements Connector {
                 case "updateNewChat":
                     onNewChat(o.getJSONObject("chat"));
                     break;
+                case "createdBasicGroupChat": {
+                    JSONObject failed = o.optJSONObject("failed_to_add_members");
+                    if (failed != null && failed.optJSONArray("failed_to_add_members") != null
+                            && failed.getJSONArray("failed_to_add_members").length() > 0) {
+                        service.error("Some people couldn't be added, often because of their "
+                                + "privacy settings");
+                    }
+                    service.openChat(Store.key(tag(), String.valueOf(o.getLong("chat_id"))));
+                    break;
+                }
                 case "chat":
                     if (extra.startsWith("avatar:")) {
                         wantAvatar(extra.substring("avatar:".length()), o.optJSONObject("photo"));
@@ -287,8 +313,14 @@ final class TelegramConnector implements Connector {
                     break;
                 }
                 case "ok":
-                    if (!extra.startsWith("deleted:")) return;
-                    service.deleteHere(extra.substring("deleted:".length()));
+                    if (extra.startsWith("deleted:")) {
+                        service.deleteHere(extra.substring("deleted:".length()));
+                    } else if (extra.startsWith("block:") || extra.startsWith("unblock:")) {
+                        service.blocked(extra.substring(extra.indexOf(':') + 1),
+                                extra.startsWith("block:"));
+                    } else {
+                        return;
+                    }
                     break;
                 case "updateChatAddedToList":
                 case "updateChatRemovedFromList":

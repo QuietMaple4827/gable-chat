@@ -100,6 +100,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private String chatKey;
     private String search = "";
     private Contact picked;
+    /** While making a group: which service it is on, and who has been ticked (their IDs there). */
+    private String groupService;
+    private final java.util.Set<String> members = new java.util.LinkedHashSet<>();
     /** The message being replied to, and the bar above the box that shows it. */
     private Store.Message replyTo;
     private TextView replyBar;
@@ -220,8 +223,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     private boolean fromArchive;
     private final OnBackInvokedCallback back = () -> {
-        if (picked != null) {
+        if (picked != null || groupService != null) {
             picked = null;
+            groupService = null;
             render();
         } else {
             go(page.equals("chat") && fromArchive ? "archived" : "chats");
@@ -245,6 +249,8 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private void go(String to) {
         page = to;
         picked = null;
+        settingsScroll = null;
+        groupService = null;
         replyTo = null;
         editing = null;
         if (!to.equals("chat")) chatKey = null;
@@ -367,7 +373,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private LinearLayout header(String title, int sp, boolean back) {
         LinearLayout h = row(8, 8);
         if (back) h.addView(iconButton("\u2039", "Back", 32, () -> this.back.onBackInvoked()));
-        TextView t = look.serif(title, sp + 4, look.text);
+        TextView t = look.heading(title, sp + 4, look.text);
         t.setPadding(look.dp(back ? 4 : 12), 0, 0, 0);
         h.addView(t, grow());
         return h;
@@ -406,7 +412,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         head.removeViewAt(0);
         head.addView(logo(), gap(new LinearLayout.LayoutParams(look.dp(40), look.dp(40)), 8, 0));
         LinearLayout brand = column();
-        brand.addView(look.serif("Gable Chat", 24, look.text));
+        brand.addView(look.heading("Gable Chat", 24, look.text));
         brand.addView(look.label("All your chats, under one roof.", 13, look.muted, false));
         head.addView(brand, gap(grow(), 10, 0));
         EditText find = look.field("Search chats", plainText());
@@ -484,6 +490,13 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 render();
             });
         }
+        if (setting("tip_seen", false) && !setting("quiet_seen", false)) {
+            addBanner("Getting every notification twice?", "Fix", () -> {
+                set("quiet_seen", true);
+                quietOthers();
+                render();
+            });
+        }
         List<Store.Chat> list = service.store.chats();
         if (search.isEmpty()) {
             long archived = list.stream().filter(c -> c.archived).count();
@@ -523,7 +536,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         r.addView(stamp(c, 48));
         LinearLayout middle = column();
         LinearLayout top = row(0, 0);
-        TextView name = look.serif(c.title, 17, look.text);
+        TextView name = look.name(c.title, 15.5f);
         name.setSingleLine();
         name.setEllipsize(TextUtils.TruncateAt.END);
         top.addView(name);
@@ -717,7 +730,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         head.removeViewAt(1);
         head.addView(stamp(chat, 44));
         LinearLayout who = column();
-        TextView name = look.serif(chat.title, 18, look.text);
+        TextView name = look.name(chat.title, 16.5f);
         name.setSingleLine();
         name.setEllipsize(TextUtils.TruncateAt.END);
         who.addView(name);
@@ -729,6 +742,12 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         sub.addView(look.label(where, 12, look.muted, false),
                 gap(new LinearLayout.LayoutParams(-2, -2), 6, 0));
         who.addView(sub);
+        if (!chat.group) {
+            who.setOnClickListener(v -> {
+                Store.Chat now = service.store.chat(chat.key);
+                if (now != null) chatMenu(now);
+            });
+        }
         head.addView(who, gap(grow(), 10, 0));
         if (!chat.group) {
             if (chat.service.equals("SMS")) {
@@ -761,7 +780,8 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
         LinearLayout compose = row(10, 8);
         compose.addView(look.button("+", false, () -> startActivityForResult(
-                new Intent(MediaStore.ACTION_PICK_IMAGES), 2)),
+                new Intent(MediaStore.ACTION_PICK_IMAGES)
+                        .putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 10), 2)),
                 new LinearLayout.LayoutParams(look.dp(48), look.dp(48)));
         compose.getChildAt(0).setContentDescription("Send a photo or video");
         if (chat.service.equals("SMS")) compose.getChildAt(0).setVisibility(View.GONE);
@@ -1012,7 +1032,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         View rule = new View(this);
         rule.setBackgroundColor(look.line);
         sheet.addView(rule, new LinearLayout.LayoutParams(-1, look.dp(1)));
-        TextView t = look.serif(words, 16, color);
+        TextView t = look.heading(words, 16, color);
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setMinHeight(look.dp(52));
         t.setOnClickListener(v -> action.run());
@@ -1118,37 +1138,61 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     protected void onActivityResult(int request, int result, Intent data) {
         if (request != 2 || result != RESULT_OK || data == null || chatKey == null || service == null) return;
         String key = chatKey;
-        Uri picked = data.getData();
-        String type = getContentResolver().getType(picked);
-        boolean video = type != null && type.startsWith("video/");
-        ImageView preview = new ImageView(this);
-        preview.setAdjustViewBounds(true);
-        preview.setMaxHeight(look.dp(360));
-        preview.setPadding(look.dp(16), look.dp(12), look.dp(16), 0);
-        try {
-            if (video) {
-                try (android.os.ParcelFileDescriptor f = getContentResolver().openFileDescriptor(picked, "r")) {
-                    if (f.getStatSize() > 64L << 20) {
-                        service.error("That video is over 64 MB, which Gable can't send yet.");
-                        return;
-                    }
-                }
-                preview.setImageBitmap(Video.frame(this, picked.toString(), look.dp(360)));
-            } else {
-                preview.setImageBitmap(shrink(ImageDecoder.createSource(getContentResolver(), picked),
-                        look.dp(360)));
+        List<Uri> picked = new ArrayList<>();
+        if (data.getClipData() != null) {
+            for (int i = 0; i < data.getClipData().getItemCount(); i++) {
+                picked.add(data.getClipData().getItemAt(i).getUri());
             }
-        } catch (IOException | RuntimeException e) {
-            service.error("Could not read that file");
-            return;
+        } else if (data.getData() != null) {
+            picked.add(data.getData());
+        }
+        List<Uri> good = new ArrayList<>();
+        List<Boolean> videos = new ArrayList<>();
+        LinearLayout previews = row(16, 12);
+        int size = look.dp(picked.size() > 1 ? 150 : 360);
+        for (Uri uri : picked) {
+            String type = getContentResolver().getType(uri);
+            boolean video = type != null && type.startsWith("video/");
+            ImageView preview = new ImageView(this);
+            preview.setAdjustViewBounds(true);
+            preview.setMaxHeight(size);
+            preview.setMaxWidth(size);
+            try {
+                if (video) {
+                    try (android.os.ParcelFileDescriptor f =
+                            getContentResolver().openFileDescriptor(uri, "r")) {
+                        if (f.getStatSize() > 64L << 20) {
+                            service.error("A video over 64 MB was left out.");
+                            continue;
+                        }
+                    }
+                    preview.setImageBitmap(Video.frame(this, uri.toString(), size));
+                } else {
+                    preview.setImageBitmap(shrink(
+                            ImageDecoder.createSource(getContentResolver(), uri), size));
+                }
+            } catch (IOException | RuntimeException e) {
+                service.error("Could not read one of those files");
+                continue;
+            }
+            previews.addView(preview, gap(new LinearLayout.LayoutParams(-2, -2), 0, 0));
+            preview.setPadding(0, 0, look.dp(8), 0);
+            good.add(uri);
+            videos.add(video);
         }
         Store.Chat chat = service.store.chat(key);
-        if (chat == null) return;
+        if (chat == null || good.isEmpty()) return;
+        android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(this);
+        strip.addView(previews);
+        String what = good.size() > 1 ? "these " + good.size() + " items"
+                : videos.get(0) ? "this video" : "this photo";
         new AlertDialog.Builder(this)
-                .setTitle("Send this " + (video ? "video" : "photo") + " to " + chat.title + "?")
-                .setView(preview)
+                .setTitle("Send " + what + " to " + chat.title + "?")
+                .setView(strip)
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Send", (d, w) -> send(key, picked, video))
+                .setPositiveButton("Send", (d, w) -> {
+                    for (int i = 0; i < good.size(); i++) send(key, good.get(i), videos.get(i));
+                })
                 .show();
     }
 
@@ -1260,6 +1304,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         EditText find = look.field("Search contacts", plainText());
         screen.addView(find, inset());
         onType(find, this::fillNew);
+        screen.addView(look.button("New group", false, this::startGroup), inset());
         contactRows = new Rows<>(this::contactRow);
         ListView list = listView(contactRows);
         list.setOnItemClickListener((p, v, i, id) -> pick(contactRows.getItem(i)));
@@ -1272,11 +1317,78 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private View contactRow(Contact c) {
         LinearLayout r = row(20, 10);
         r.addView(look.avatar(c.name, 44));
-        r.addView(look.serif(c.name, 17, look.text), gap(grow(), 12, 0));
+        boolean ticked = groupService != null && members.contains(c.ids.get(groupService));
+        r.addView(look.name(c.name, 15.5f), gap(grow(), 12, 0));
+        if (ticked) r.addView(look.label("\u2713", 20, look.accent, true));
         return r;
     }
 
+    /** A group lives on one service, so that is chosen first. */
+    private void startGroup() {
+        List<String> tags = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        if (service.whatsapp.ready()) {
+            tags.add("WA");
+            names.add("WhatsApp");
+        }
+        if (service.telegram != null && service.telegram.ready()) {
+            tags.add("TG");
+            names.add("Telegram");
+        }
+        if (tags.isEmpty()) {
+            service.error("Not connected yet");
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("New group on\u2026")
+                .setItems(names.toArray(new String[0]), (d, which) -> {
+                    if (tags.get(which).equals("WA")) {
+                        groupInWhatsApp();
+                        return;
+                    }
+                    groupService = tags.get(which);
+                    members.clear();
+                    picked = null;
+                    render();
+                }).show();
+    }
+
+    /** Making groups from an unofficial app is a risk to the number, so that is left to WhatsApp. */
+    private void groupInWhatsApp() {
+        new AlertDialog.Builder(this).setTitle("Start the group in WhatsApp")
+                .setMessage("Creating a group from an unofficial app could put your number at risk. "
+                        + "Start it in WhatsApp instead. It will then appear in Gable, and you can "
+                        + "carry on here.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Open WhatsApp", (d, w) -> openWhatsApp())
+                .show();
+    }
+
+    private void nameGroup() {
+        EditText name = look.field("Group name", plainText());
+        name.setFilters(new android.text.InputFilter[]{
+                new android.text.InputFilter.LengthFilter(128)});
+        new AlertDialog.Builder(this).setTitle("Name the group").setView(name)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Create", (d, w) -> {
+                    String title = name.getText().toString().trim();
+                    if (title.isEmpty()) {
+                        service.error("The group needs a name");
+                    } else if (service.telegram == null || !service.telegram.ready()) {
+                        service.error("Telegram isn't connected");
+                    } else {
+                        service.telegram.createGroup(title, new ArrayList<>(members));
+                        go("chats");
+                    }
+                }).show();
+    }
+
     private void pick(Contact c) {
+        if (groupService != null) {
+            String id = c.ids.get(groupService);
+            if (!members.remove(id)) members.add(id);
+            fillNew();
+            return;
+        }
         picked = c;
         getSystemService(android.view.inputmethod.InputMethodManager.class)
                 .hideSoftInputFromWindow(root.getWindowToken(), 0);
@@ -1291,16 +1403,26 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private void fillNew() {
         List<Contact> list = new ArrayList<>(service.contacts.values());
         list.removeIf(c -> c.name.isEmpty() || !c.name.toLowerCase().contains(search));
+        if (groupService != null) list.removeIf(c -> !c.ids.containsKey(groupService));
         list.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
         contactRows.show(list);
 
         sheet.removeAllViews();
+        if (groupService != null) {
+            sheet.setPadding(look.dp(20), look.dp(8), look.dp(20), look.dp(16));
+            sheet.addView(look.label(serviceName(groupService) + " group \u00b7 " + members.size()
+                    + " chosen", 14, look.muted, false));
+            if (!members.isEmpty()) {
+                sheet.addView(look.button("Next", true, this::nameGroup), gap(wide(), 0, 8));
+            }
+            return;
+        }
         if (picked == null) return;
         sheet.setPadding(look.dp(20), look.dp(16), look.dp(20), look.dp(16));
         sheet.addView(look.label("Message " + picked.name + " on\u2026", 17, look.text, true));
         Contact c = picked;
         if (c.ids.containsKey("WA")) {
-            sheet.addView(look.button("WhatsApp", true, () -> {
+            sheet.addView(look.button("WhatsApp", false, () -> {
                 String key = service.store.ensure("WA", c.ids.get("WA"));
                 if (service.store.chat(key).title.isEmpty()) service.store.set(key, "title", c.name);
                 open(key);
@@ -1320,7 +1442,10 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         return service.telegram == null ? "keys" : service.telegram.authState;
     }
 
+    private android.widget.ScrollView settingsScroll;
+
     private void buildSettings() {
+        int at = settingsScroll == null ? 0 : settingsScroll.getScrollY();
         LinearLayout screen = column();
         screen.addView(header("Settings", 24, true));
         LinearLayout body = column();
@@ -1384,14 +1509,33 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             soon.setAlpha(0.45f);
         }
 
+        section(body, "Blocked people");
+        LinearLayout people = card(body);
+        List<Store.Chat> blocked = service.store.blocked();
+        if (blocked.isEmpty()) settingRow(people, "Nobody blocked from Gable", "", () -> { });
+        for (Store.Chat chat : blocked) {
+            LinearLayout entry = column();
+            entry.addView(look.name(chat.title.isEmpty() ? "No name" : chat.title, 15));
+            entry.addView(look.label(serviceName(chat.service), 14, look.muted, false));
+            listEntry(people, entry, "Unblock", () -> {
+                Connector connector = service.connector(chat.service);
+                if (connector == null || !connector.ready()) {
+                    service.error(serviceName(chat.service) + " isn't connected");
+                } else {
+                    connector.block(chat, false);
+                }
+            });
+        }
+        body.addView(look.label("Press and hold a chat, or tap the name at the top of it, to block "
+                + "someone.", 14, look.muted, false), gap(wide(), 0, 6));
+
         section(body, "Meta AI and Muse");
         LinearLayout ai = card(body);
         List<Store.Chat> hidden = service.store.aiHidden();
         settingRow(ai, "Blocked chats", hidden.isEmpty() ? "None yet" : "", () -> { });
         for (Store.Chat chat : hidden) {
             LinearLayout entry = column();
-            entry.addView(look.serif(chat.title.isEmpty() ? "Chat without a name" : chat.title,
-                    15, look.text));
+            entry.addView(look.name(chat.title.isEmpty() ? "Chat without a name" : chat.title, 15));
             listEntry(ai, entry, "Allow", () -> {
                 service.whatsapp.allowAi(chat.id);
                 service.store.showAfterAi(chat.key);
@@ -1405,7 +1549,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             String detail = (number.isEmpty() || number.equals(u.name) ? "" : number + "\n")
                     + service.aiPlace(u.chat, u.name) + " \u00b7 " + when(u.date);
             LinearLayout entry = column();
-            entry.addView(look.serif(u.name, 15, look.text));
+            entry.addView(look.name(u.name, 15));
             entry.addView(look.label(detail, 14, look.muted, false));
             listEntry(ai, entry, "Copy", () -> {
                 getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
@@ -1420,9 +1564,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         section(body, "Privacy");
         LinearLayout privacy = card(body);
         settingRow(privacy, "Lock Gable", setting("lock", false) ? "On" : "Off", this::lockSwitch);
-        toggle(privacy, "Message text in notifications", "notify_text", true);
-        toggle(privacy, "Send read receipts", "receipts", true);
-        toggle(privacy, "Block screenshots", "no_shots", false);
+        toggle(privacy, "Message text in notifications", "notify_text", false);
+        toggle(privacy, "Send read receipts", "receipts", false);
+        toggle(privacy, "Block screenshots", "no_shots", true);
 
         section(body, "Chats");
         LinearLayout chatsCard = card(body);
@@ -1433,6 +1577,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         section(body, "Phone");
         LinearLayout phoneCard = card(body);
         settingRow(phoneCard, "Run in background", "\u203a", this::allowBackground);
+        settingRow(phoneCard, "Stop double notifications", "\u203a", this::quietOthers);
         settingRow(phoneCard, "Hide \"connected\" notice", "\u203a", () -> startActivity(
                 new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
@@ -1458,6 +1603,8 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 look.muted, false), gap(wide(), 0, 10));
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
         scroll.addView(body);
+        settingsScroll = scroll;
+        scroll.post(() -> scroll.setScrollY(at));
         screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(screen);
     }
@@ -1526,7 +1673,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     /** Keeps screenshots and the recent-apps picture blank when asked to. */
     private void secure(android.view.Window window) {
-        if (setting("no_shots", false)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        if (setting("no_shots", true)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         setRecentsScreenshotEnabled(!setting("lock", false));
     }
@@ -1571,7 +1718,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             middle.setPadding(look.dp(32), 0, look.dp(32), 0);
             middle.setBackgroundColor(look.bg);
             middle.addView(logo(), new LinearLayout.LayoutParams(look.dp(80), look.dp(80)));
-            TextView title = look.serif("Gable Chat is locked", 20, look.text);
+            TextView title = look.heading("Gable Chat is locked", 20, look.text);
             title.setGravity(Gravity.CENTER);
             middle.addView(title, gap(wide(), 0, 16));
             middle.addView(look.button("Unlock", true, this::unlock), gap(wide(), 0, 24));
@@ -1624,17 +1771,45 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     }
 
     private void chatMenu(Store.Chat chat) {
+        List<String> items = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        items.add(chat.pinned ? "Unpin" : "Pin to the top");
+        actions.add(() -> {
+            service.store.set(chat.key, "pinned", chat.pinned ? 0 : 1);
+            service.changed();
+        });
+        items.add(chat.quiet ? "Unmute" : "Mute in Gable");
+        actions.add(() -> {
+            service.store.set(chat.key, "quiet", chat.quiet ? 0 : 1);
+            if (!chat.quiet) service.dismiss(chat.key);
+            service.changed();
+        });
+        if (!chat.group && !chat.service.equals("SMS")) {
+            items.add("Block");
+            actions.add(() -> confirmBlock(chat));
+        }
+        items.add("Delete chat");
+        actions.add(() -> confirmDelete(chat));
         new AlertDialog.Builder(this).setTitle(chat.title)
-                .setItems(new String[]{chat.pinned ? "Unpin" : "Pin to the top",
-                        chat.quiet ? "Unmute" : "Mute in Gable", "Delete chat"}, (d, which) -> {
-                    if (which == 2) {
-                        confirmDelete(chat);
+                .setItems(items.toArray(new String[0]), (d, which) -> actions.get(which).run())
+                .show();
+    }
+
+    private void confirmBlock(Store.Chat chat) {
+        String where = serviceName(chat.service);
+        new AlertDialog.Builder(this).setTitle("Block " + chat.title + "?")
+                .setMessage("This blocks them on your " + where + " account, not just in Gable. "
+                        + "They can't message or call you there. You can unblock them in Gable's "
+                        + "Settings.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Block", (d, w) -> {
+                    Connector connector = service.connector(chat.service);
+                    if (connector == null || !connector.ready()) {
+                        service.error(where + " isn't connected");
                         return;
                     }
-                    service.store.set(chat.key, which == 0 ? "pinned" : "quiet",
-                            (which == 0 ? chat.pinned : chat.quiet) ? 0 : 1);
-                    if (which == 1 && !chat.quiet) service.dismiss(chat.key);
-                    service.changed();
+                    connector.block(chat, true);
+                    go("chats");
                 }).show();
     }
 
@@ -1716,10 +1891,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     /** Three arches over the name and the slogan. */
     private View banner() {
-        LinearLayout banner = column();
-        banner.setGravity(Gravity.CENTER_HORIZONTAL);
-        LinearLayout arches = row(0, 0);
-        float round = look.dp(14), foot = look.dp(3);
+        LinearLayout banner = row(0, 0);
+        banner.setGravity(Gravity.CENTER_VERTICAL);
+        float round = look.dp(9), foot = look.dp(2);
         for (int color : new int[]{0xFFA84C25, 0xFFC99A3B, 0xFF1F8079}) {
             View arch = new View(this);
             android.graphics.drawable.GradientDrawable shape =
@@ -1727,14 +1901,14 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             shape.setColor(color);
             shape.setCornerRadii(new float[]{round, round, round, round, foot, foot, foot, foot});
             arch.setBackground(shape);
-            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(look.dp(28), look.dp(28));
-            size.setMargins(look.dp(5), 0, look.dp(5), 0);
-            arches.addView(arch, size);
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(look.dp(18), look.dp(18));
+            size.setMarginEnd(look.dp(5));
+            banner.addView(arch, size);
         }
-        banner.addView(arches, new LinearLayout.LayoutParams(-2, -2));
-        banner.addView(look.serif("Gable Chat", 24, look.text), new LinearLayout.LayoutParams(-2, -2));
-        banner.addView(look.label("All your chats, under one roof.", 14, look.muted, false),
-                new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout words = column();
+        words.addView(look.heading("Gable Chat", 20, look.text));
+        words.addView(look.label("All your chats, under one roof.", 14, look.muted, false));
+        banner.addView(words, gap(grow(), 8, 0));
         return banner;
     }
 
@@ -1747,7 +1921,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     }
 
     private void section(LinearLayout body, String title) {
-        body.addView(look.serif(title, 16, look.text), gap(wide(), 0, 18));
+        body.addView(look.heading(title, 16, look.text), gap(wide(), 0, 18));
     }
 
     private LinearLayout card(LinearLayout body) {
@@ -1908,6 +2082,35 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Log out", (d, w) -> service.telegram.logOut())
                 .show();
+    }
+
+    private void quietOthers() {
+        new AlertDialog.Builder(this).setTitle("Stop double notifications")
+                .setItems(new String[]{"WhatsApp's notifications", "Telegram's notifications",
+                        "Gable's \"connected\" notice"}, (d, which) -> {
+                    if (which == 2) {
+                        startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                                .putExtra(Settings.EXTRA_CHANNEL_ID, "service"));
+                        return;
+                    }
+                    String app = which == 0 ? "com.whatsapp" : "org.telegram.messenger";
+                    new AlertDialog.Builder(this)
+                            .setTitle("Turn off messages, keep calls")
+                            .setMessage("On the next screen tap Notifications, then turn off the "
+                                    + "message kinds. Leave calls on: Gable doesn't ring for "
+                                    + "calls.")
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Continue", (again, w) -> {
+                                try {
+                                    startActivity(new Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.parse("package:" + app)));
+                                } catch (android.content.ActivityNotFoundException e) {
+                                    service.error("That app isn't installed");
+                                }
+                            }).show();
+                }).show();
     }
 
     private void openWhatsApp() {

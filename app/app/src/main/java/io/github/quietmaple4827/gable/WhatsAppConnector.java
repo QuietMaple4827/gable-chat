@@ -82,6 +82,11 @@ final class WhatsAppConnector implements Connector {
     }
 
     @Override
+    public void block(Store.Chat chat, boolean on) {
+        Wa.block(chat.id, on);
+    }
+
+    @Override
     public void loadPicture(Store.Chat chat) {
         Wa.picture(chat.id, Avatars.file(service, chat.key).getPath());
     }
@@ -176,6 +181,9 @@ final class WhatsAppConnector implements Connector {
                     break;
                 case "removed":
                     service.forget(tag());
+                    break;
+                case "blocked":
+                    service.blocked(Store.key(tag(), o.getString("id")), o.getBoolean("on"));
                     break;
                 case "deleted":
                     service.deleteHere(Store.key(tag(), o.getString("id")));

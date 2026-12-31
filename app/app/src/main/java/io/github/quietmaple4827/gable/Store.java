@@ -29,7 +29,7 @@ final class Store extends SQLiteOpenHelper {
     }
 
     Store(Context context) {
-        super(context, "messages.db", null, 8);
+        super(context, "messages.db", null, 9);
     }
 
     @Override
@@ -44,6 +44,7 @@ final class Store extends SQLiteOpenHelper {
         createReactions(db);
         addAiColumns(db);
         addOwnColumns(db);
+        addBlocked(db);
     }
 
     @Override
@@ -55,12 +56,17 @@ final class Store extends SQLiteOpenHelper {
         if (from < 6) db.execSQL("ALTER TABLE messages ADD COLUMN reply TEXT");
         if (from < 7) addAiColumns(db);
         if (from < 8) addOwnColumns(db);
+        if (from < 9) addBlocked(db);
     }
 
     /** Set from Gable itself; "muted" belongs to the service and gets overwritten. */
     private static void addOwnColumns(SQLiteDatabase db) {
         db.execSQL("ALTER TABLE chats ADD COLUMN pinned INTEGER DEFAULT 0");
         db.execSQL("ALTER TABLE chats ADD COLUMN quiet INTEGER DEFAULT 0");
+    }
+
+    private static void addBlocked(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE chats ADD COLUMN blocked INTEGER DEFAULT 0");
     }
 
     private static void createReactions(SQLiteDatabase db) {
@@ -307,11 +313,28 @@ final class Store extends SQLiteOpenHelper {
     List<Chat> chats() {
         List<Chat> list = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(
-                CHATS + " WHERE c.ai=0 AND c.title<>'' AND (m.date IS NOT NULL OR (c.is_group=1 AND c.cleared=0))"
+                CHATS + " WHERE c.ai=0 AND c.blocked=0 AND c.title<>'' AND (m.date IS NOT NULL OR (c.is_group=1 AND c.cleared=0))"
                         + " ORDER BY c.pinned DESC, m.date DESC, c.title", null)) {
             while (c.moveToNext()) list.add(read(c));
         }
         return list;
+    }
+
+    /** People blocked from Gable. */
+    List<Chat> blocked() {
+        List<Chat> list = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                CHATS + " WHERE c.blocked=1 ORDER BY c.title", null)) {
+            while (c.moveToNext()) list.add(read(c));
+        }
+        return list;
+    }
+
+    boolean isBlocked(String chat) {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT 1 FROM chats WHERE key=? AND blocked=1", new String[]{chat})) {
+            return c.moveToFirst();
+        }
     }
 
     /** Every photo and video address a message still points to. */

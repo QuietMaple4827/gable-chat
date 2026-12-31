@@ -152,6 +152,17 @@ public class ConnectorService extends Service {
         c.loadPicture(chat);
     }
 
+    /** The service has confirmed a block or unblock. */
+    void blocked(String key, boolean on) {
+        store.set(key, "blocked", on ? 1 : 0);
+        if (on) {
+            store.set(key, "unread", 0);
+            dismiss(key);
+        }
+        error(on ? "Blocked" : "Unblocked");
+        changed();
+    }
+
     /** A yes or no setting. */
     static boolean pref(android.content.Context context, String name, boolean unset) {
         return context.getSharedPreferences("app", MODE_PRIVATE).getBoolean(name, unset);
@@ -192,7 +203,7 @@ public class ConnectorService extends Service {
         }
         Connector c = connector(chat.service);
         if (c == null || !c.ready() || unseen.isEmpty()) return;
-        if (pref(this, "receipts", true)) c.markRead(chat.id, unseen);
+        if (pref(this, "receipts", false)) c.markRead(chat.id, unseen);
         store.set(key, "unread", 0);
     }
 
@@ -274,13 +285,14 @@ public class ConnectorService extends Service {
         // Delay only, never content.
         log(chat.service + " message, delay "
                 + (System.currentTimeMillis() / 1000 + clockOffset - sentAt) + "s");
-        if (key.equals(visibleChat) || chat.muted || chat.quiet || chat.archived) return;
+        if (key.equals(visibleChat) || chat.muted || chat.quiet || chat.archived
+                || store.isBlocked(key)) return;
         getSystemService(NotificationManager.class).notify(key, 2,
                 new Notification.Builder(this, "messages")
                         .setSmallIcon(R.drawable.ic_bubble)
                         .setColor(0xFFA84C25)
                         .setContentTitle(chat.title)
-                        .setContentText(pref(this, "notify_text", true) ? text : "New message")
+                        .setContentText(pref(this, "notify_text", false) ? text : "New message")
                         .addAction(replyAction(key))
                         .addAction(new Notification.Action.Builder(null, "Mark as read",
                                 notificationIntent("read", key, PendingIntent.FLAG_IMMUTABLE))

@@ -7,16 +7,18 @@
 <title>Thanks - Gable Chat</title>
 <link rel="icon" href="icon.svg">
 <style>
+@font-face { font-family:Figtree; font-weight:400; font-display:swap; src:url(fonts/figtree-400.woff2) format("woff2"); }
+@font-face { font-family:Figtree; font-weight:600; font-display:swap; src:url(fonts/figtree-600.woff2) format("woff2"); }
 :root { --bg:#f4ecdd; --text:#2b2420; --muted:#6b5f54; --accent:#a84c25; --on:#fff7ea; }
 @media (prefers-color-scheme: dark) { :root { --bg:#1f1a16; --text:#efe6d4; --muted:#b5a692; --accent:#d9794e; --on:#1f1a16; } }
-body { margin:0; background:var(--bg); color:var(--text); font:17px/1.6 system-ui,sans-serif; }
+body { margin:0; background:var(--bg); color:var(--text); font:17px/1.6 Figtree,system-ui,sans-serif; }
 main { max-width:32rem; margin:0 auto; padding:4rem 1.25rem; text-align:center; }
 .arches { display:flex; justify-content:center; gap:10px; }
 .arches i { width:34px; height:34px; border-radius:17px 17px 4px 4px; background:#a84c25; }
 .arches i:nth-child(2) { background:#c99a3b; }
 .arches i:nth-child(3) { background:#1f8079; }
-.name { font:600 2.4rem Georgia,serif; margin-top:.3rem; }
-h1 { font-family:serif; margin:.75rem 0; font-size:2rem; }
+.name { font:600 2.4rem Figtree,Figtree,system-ui,sans-serif; margin-top:.3rem; }
+h1 { font-family:Figtree,system-ui,sans-serif; margin:.75rem 0; font-size:2rem; }
 a { color:var(--accent); }
 .back { display:inline-block; background:var(--accent); color:var(--on); border-radius:2rem; padding:.8rem 1.6rem; margin-top:1rem; text-decoration:none; font-weight:600; }
 small { color:var(--muted); }

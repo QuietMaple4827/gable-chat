@@ -18,7 +18,12 @@ final class Look {
     private final int[] stamps;
     private final float density;
 
+    /** Figtree (SIL Open Font License), built in; other scripts fall back to the phone's fonts. */
+    final Typeface plain, strong;
+
     Look(Context context) {
+        plain = context.getResources().getFont(R.font.figtree);
+        strong = Typeface.create(plain, 600, false);
         this.context = context;
         density = context.getResources().getDisplayMetrics().density;
         dark = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
@@ -60,10 +65,14 @@ final class Look {
         return d;
     }
 
-    /** For names and titles. */
-    TextView serif(String s, int sp, int color) {
-        TextView t = label(s, sp, color, false);
-        t.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
+    TextView heading(String s, int sp, int color) {
+        return label(s, sp, color, true);
+    }
+
+    /** A person's or group's name: not bold, so a list of them stays light. */
+    TextView name(String s, float sp) {
+        TextView t = label(s, 16, text, false);
+        t.setTextSize(sp);
         return t;
     }
 
@@ -72,7 +81,7 @@ final class Look {
         t.setText(s);
         t.setTextSize(sp);
         t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTypeface(bold ? strong : plain);
         return t;
     }
 
@@ -105,7 +114,7 @@ final class Look {
                 initials.appendCodePoint(Character.toUpperCase(word.codePointAt(0)));
             }
         }
-        TextView t = serif(initials.toString(),
+        TextView t = heading(initials.toString(),
                 initials.codePointCount(0, initials.length()) > 2 ? 12 : 15, inkOn(title));
         t.setGravity(Gravity.CENTER);
         t.setBackground(box(color(title), 0,
@@ -117,6 +126,7 @@ final class Look {
     Button button(String label, boolean primary, Runnable action) {
         Button b = new Button(context);
         b.setText(label);
+        b.setTypeface(strong);
         b.setAllCaps(false);
         b.setTextSize(15);
         b.setTextColor(primary ? on : text);
