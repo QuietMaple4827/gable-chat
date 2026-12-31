@@ -14,7 +14,8 @@
 <main class="page">
 <h1>Screenshots</h1>
 <p class="fine">Made-up chats.</p>
-<div class="gallery">
+<div class="slider">
+<div class="gallery" tabindex="0" aria-label="Screenshots, swipe to see more">
 <figure><picture><source srcset="shots/list-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/list-light.png" width="540" height="1050" loading="lazy" alt="Chats in one list"></picture><figcaption>Chats in one list</figcaption></figure>
 <figure><picture><source srcset="shots/chat-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/chat-light.png" width="540" height="1050" loading="lazy" alt="A chat"></picture><figcaption>A chat</figcaption></figure>
 <figure><picture><source srcset="shots/menu-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/menu-light.png" width="540" height="1050" loading="lazy" alt="Press and hold"></picture><figcaption>Press and hold</figcaption></figure>
@@ -24,8 +25,12 @@
 <figure><picture><source srcset="shots/settings-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/settings-light.png" width="540" height="1050" loading="lazy" alt="Settings"></picture><figcaption>Settings</figcaption></figure>
 <figure><picture><source srcset="shots/privacy-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/privacy-light.png" width="540" height="1050" loading="lazy" alt="Privacy"></picture><figcaption>Privacy</figcaption></figure>
 </div>
+<button class="prev" type="button" aria-label="Previous screenshot">&#8249;</button>
+<button class="next" type="button" aria-label="Next screenshot">&#8250;</button>
+</div>
 </main>
 <footer><a href="https://tally.so/r/5XL5EQ">Help test on Google Play</a><a href="mailto:gablechat@fastmail.com">gablechat@fastmail.com</a><span><a href="https://github.com/QuietMaple4827/gable-chat">Source code</a> (GPL-3.0)</span></footer>
 </div>
+<script src="slider.js"></script>
 </body>
 </html>

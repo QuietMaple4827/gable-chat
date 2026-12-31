@@ -50,10 +50,18 @@ code, .cols p { overflow-wrap:anywhere; }
 }
 strong { font-weight:600; }
 .top { flex-wrap:wrap; }
-.gallery { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.5rem 1rem; }
-.gallery figure { margin:0; }
-.gallery img { width:100%; height:auto; border-radius:14px; border:1px solid var(--line); }
-.gallery figcaption { text-align:center; font-size:.85rem; color:var(--muted); margin-top:.4rem; }
-@media (min-width:60rem) { .gallery { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 @media (max-width:30rem) { nav { gap:.8rem; font-size:.9rem; } }
 .promise { margin:.9rem 0 0; }
+.slider { position:relative; width:100vw; margin:1rem 0 0 calc(50% - 50vw); }
+.gallery { position:relative; display:flex; gap:1.25rem; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; padding:.5rem calc(50% - var(--shot) / 2); --shot:min(68vw, 17rem); }
+.gallery::-webkit-scrollbar { display:none; }
+.gallery figure { flex:0 0 var(--shot); margin:0; scroll-snap-align:center; cursor:pointer; }
+.gallery img { display:block; width:100%; height:auto; border-radius:22px; border:1px solid var(--line); transition:opacity .25s, transform .25s; }
+.gallery figcaption { text-align:center; font-size:1.05rem; margin-top:.75rem; transition:opacity .25s; }
+.gallery .side img { opacity:.35; transform:scale(.94); }
+.gallery .side figcaption { opacity:0; }
+.slider button { position:absolute; top:45%; display:none; width:2.75rem; height:2.75rem; border-radius:50%; border:1px solid var(--line); background:var(--card); color:var(--text); font:1.6rem/1 Figtree,system-ui,sans-serif; cursor:pointer; }
+.slider .prev { left:calc(50% - 13rem); }
+.slider .next { right:calc(50% - 13rem); }
+@media (hover:hover) and (min-width:40rem) { .slider button { display:block; } }
+body { overflow-x:clip; }
