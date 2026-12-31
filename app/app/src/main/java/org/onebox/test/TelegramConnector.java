@@ -102,6 +102,13 @@ final class TelegramConnector implements Connector {
                 obj("inputMessageText", "text", obj("formattedText", "text", text))));
     }
 
+    public void sendReply(Store.Chat chat, String text, Store.Message to) {
+        send(obj("sendMessage", "chat_id", Long.parseLong(chat.id),
+                "reply_to", obj("inputMessageReplyToMessage", "message_id", to.order),
+                "input_message_content",
+                obj("inputMessageText", "text", obj("formattedText", "text", text))));
+    }
+
     public void sendPhoto(Store.Chat chat, String path, int width, int height) {
         send(obj("sendMessage", "chat_id", Long.parseLong(chat.id), "input_message_content",
                 obj("inputMessagePhoto", "photo", obj("inputPhoto",
@@ -482,6 +489,13 @@ final class TelegramConnector implements Connector {
         String key = chatKey(m.getLong("chat_id"));
         // "" marks a photo not downloaded yet; don't overwrite one we already have.
         if ("".equals(message.photo) && service.store.has(key, message.mid)) message.photo = null;
+        JSONObject reply = m.optJSONObject("reply_to");
+        if (reply != null && reply.optString("@type").equals("messageReplyToMessage")) {
+            JSONObject quote = reply.optJSONObject("quote");
+            String quoted = quote != null ? quote.getJSONObject("text").getString("text")
+                    : service.store.text(key, String.valueOf(reply.optLong("message_id")));
+            message.reply = quoted.isEmpty() ? "Earlier message" : quoted;
+        }
         service.store.put(key, message, 0);
         reactions(key, message.mid, m.optJSONObject("interaction_info"));
     }

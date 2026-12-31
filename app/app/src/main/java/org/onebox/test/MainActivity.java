@@ -30,6 +30,7 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.BaseAdapter;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -72,6 +73,10 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private String chatKey;
     private String search = "";
     private Contact picked;
+    /** The message being replied to, and the bar above the box that shows it. */
+    private Store.Message replyTo;
+    private TextView replyBar;
+    private EditText replyBox;
 
     private Rows<Store.Chat> chatRows;
     private Rows<Store.Message> messageRows;
@@ -189,6 +194,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private void go(String to) {
         page = to;
         picked = null;
+        replyTo = null;
         if (!to.equals("chat")) chatKey = null;
         if (service != null) service.visibleChat = null;
         render();
@@ -204,6 +210,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         chatKey = key;
         page = "chat";
         picked = null;
+        replyTo = null;
         built = "";
         Connector c = service.connector(chat.service);
         if (c != null) c.loadHistory(chat.id);
@@ -476,7 +483,8 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         r.addView(middle, gap(grow(), 12, 0));
         LinearLayout end = column();
         end.setGravity(Gravity.END);
-        end.addView(look.label(when(c.lastDate), 12, look.muted, false));
+        // Its own width, or the unread badge below squeezes it.
+        end.addView(look.label(when(c.lastDate), 12, look.muted, false), natural());
         if (c.unread > 0) {
             TextView n = look.label(String.valueOf(c.unread), 12, look.on, true);
             n.setGravity(Gravity.CENTER);
@@ -541,6 +549,67 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         });
     }
 
+    /** Starts a reply to m, or with null drops the one in progress. */
+    private void replyWith(Store.Message m) {
+        replyTo = m;
+        if (m == null) {
+            replyBar.setVisibility(View.GONE);
+            return;
+        }
+        String words = m.text == null || m.text.isEmpty() ? "Photo or video" : m.text;
+        replyBar.setText("Replying to: " + words + "   \u2715");
+        replyBar.setContentDescription("Replying to " + words + ". Tap to cancel.");
+        replyBar.setVisibility(View.VISIBLE);
+        replyBox.requestFocus();
+        getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(replyBox, 0);
+    }
+
+    /**
+     * A rightward drag on a bubble replies to it. It sits on the bubble and its contents,
+     * because they take the touch before the list sees it.
+     */
+    private View.OnTouchListener replySwipe(Store.Message message, View row) {
+        int slop = ViewConfiguration.get(this).getScaledTouchSlop();
+        return new View.OnTouchListener() {
+            private float x, y;
+            private boolean swiping;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent e) {
+                // Screen positions, because the row moves under the finger.
+                float dx = e.getRawX() - x, dy = e.getRawY() - y;
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        x = e.getRawX();
+                        y = e.getRawY();
+                        swiping = false;
+                        return false;
+                    case MotionEvent.ACTION_MOVE:
+                        if (!swiping && dx > slop && dx > 2 * Math.abs(dy)) {
+                            swiping = true;
+                            // So the drag isn't also a tap or a long press.
+                            v.cancelLongPress();
+                            v.setPressed(false);
+                            v.getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                        if (swiping) row.setTranslationX(Math.max(0, Math.min(dx, look.dp(96))));
+                        return swiping;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        if (!swiping) return false;
+                        swiping = false;
+                        row.setTranslationX(0);
+                        if (e.getActionMasked() == MotionEvent.ACTION_UP && dx > look.dp(64)) {
+                            replyWith(message);
+                        }
+                        return true;
+                    default:
+                        return swiping;
+                }
+            }
+        };
+    }
+
     private void confirmDelete(Store.Chat chat) {
         String service_ = chat.service.equals("WA") ? "WhatsApp" : "Telegram";
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
@@ -574,11 +643,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         LinearLayout screen = column();
         LinearLayout head = header("", 1, true);
         head.removeViewAt(1);
-        // Inside a chat the stamp takes your bubble's color.
-        TextView stamp = look.avatar(chat.title, 44);
-        stamp.setBackground(look.box(look.accent, 0, 22, 22, 4, 4));
-        stamp.setTextColor(look.on);
-        head.addView(stamp);
+        head.addView(look.avatar(chat.title, 44));
         LinearLayout who = column();
         TextView name = look.serif(chat.title, 18, look.text);
         name.setSingleLine();
@@ -597,23 +662,32 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         rule.setBackgroundColor(look.line);
         screen.addView(rule, new LinearLayout.LayoutParams(-1, look.dp(1)));
 
-        messageRows = new Rows<>(m -> bubble(m, chat.group));
+        messageRows = new Rows<>(m -> bubble(m, chat));
         ListView list = listView(messageRows);
         list.setSelector(android.R.color.transparent);
         list.setStackFromBottom(true);
         list.setTranscriptMode(ListView.TRANSCRIPT_MODE_NORMAL);
         screen.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
 
+        replyBar = look.label("", 13, look.text, false);
+        replyBar.setMaxLines(2);
+        replyBar.setEllipsize(TextUtils.TruncateAt.END);
+        replyBar.setBackground(look.box(look.card, look.color(chat.title), 6, 6, 6, 6));
+        replyBar.setPadding(look.dp(12), look.dp(8), look.dp(12), look.dp(8));
+        replyBar.setVisibility(View.GONE);
+        replyBar.setOnClickListener(v -> replyWith(null));
+        screen.addView(replyBar, gap(wide(), 10, 0));
+
         LinearLayout compose = row(10, 8);
         compose.addView(look.button("+", false, () -> startActivityForResult(
                 new Intent(MediaStore.ACTION_PICK_IMAGES), 2)),
                 new LinearLayout.LayoutParams(look.dp(48), look.dp(48)));
         compose.getChildAt(0).setContentDescription("Send a photo or video");
-        EditText message = look.field("Message", InputType.TYPE_CLASS_TEXT
+        EditText message = replyBox = look.field("Message", InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         message.setMaxLines(5);
         compose.addView(message, gap(grow(), 8, 0));
-        compose.addView(look.button("Send", true, () -> {
+        Button sendButton = look.button("Send", true, () -> {
             String s = message.getText().toString().trim();
             if (s.isEmpty()) return;
             Connector c = service.connector(chat.service);
@@ -621,9 +695,17 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 service.error("Not connected yet. Your message is still in the box.");
                 return;
             }
-            c.sendText(service.store.chat(chat.key), s);
+            if (replyTo == null) {
+                c.sendText(service.store.chat(chat.key), s);
+            } else {
+                c.sendReply(service.store.chat(chat.key), s, replyTo);
+                replyWith(null);
+            }
             message.setText("");
-        }), gap(new LinearLayout.LayoutParams(-2, look.dp(48)), 8, 0));
+        });
+        sendButton.setBackground(look.shape(look.color(chat.title), 8));
+        sendButton.setTextColor(look.inkOn(chat.title));
+        compose.addView(sendButton, gap(new LinearLayout.LayoutParams(-2, look.dp(48)), 8, 0));
         screen.addView(compose);
         root.addView(screen);
     }
@@ -647,17 +729,30 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         }
     }
 
-    private View bubble(Store.Message m, boolean group) {
+    private View bubble(Store.Message m, Store.Chat chat) {
+        boolean group = chat.group;
         LinearLayout line = row(14, 4);
         line.setGravity(m.out ? Gravity.END : Gravity.START);
         LinearLayout b = column();
         b.setPadding(look.dp(14), look.dp(9), look.dp(14), look.dp(7));
-        b.setBackground(m.out ? look.box(look.accent, 0, 14, 3, 14, 14)
+        // Your bubbles take the chat's color.
+        b.setBackground(m.out ? look.box(look.color(chat.title), 0, 14, 3, 14, 14)
                 : look.box(look.card, look.edge, 3, 14, 14, 14));
-        int ink = m.out ? look.on : look.text;
+        int ink = m.out ? look.inkOn(chat.title) : look.text;
         int width = look.dp(260);
         if (group && !m.out && m.sender != null && !m.sender.isEmpty()) {
             b.addView(look.label(m.sender, 12, look.accent, true), natural());
+        }
+        if (!m.reply.isEmpty()) {
+            TextView q = look.label(m.reply, 13, look.text, false);
+            q.setMaxLines(2);
+            q.setEllipsize(TextUtils.TruncateAt.END);
+            q.setMaxWidth(width);
+            q.setBackground(look.box(look.bg, 0, 6, 6, 6, 6));
+            q.setPadding(look.dp(9), look.dp(5), look.dp(9), look.dp(5));
+            LinearLayout.LayoutParams p = natural();
+            p.bottomMargin = look.dp(4);
+            b.addView(q, p);
         }
         if (m.photo != null && m.video) {
             b.addView(videoView(m, ink), natural());
@@ -678,6 +773,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         }
         if (m.text != null && !m.text.isEmpty()) {
             TextView t = look.label(m.text, 15, ink, false);
+            // Web addresses open in the browser when tapped.
+            android.text.util.Linkify.addLinks(t, android.text.util.Linkify.WEB_URLS);
+            t.setLinkTextColor(ink);
             t.setMaxWidth(width);
             b.addView(t, natural());
         }
@@ -697,7 +795,12 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             return true;
         };
         b.setOnLongClickListener(actions);
-        for (int i = 0; i < b.getChildCount(); i++) b.getChildAt(i).setOnLongClickListener(actions);
+        View.OnTouchListener swipe = replySwipe(m, line);
+        b.setOnTouchListener(swipe);
+        for (int i = 0; i < b.getChildCount(); i++) {
+            b.getChildAt(i).setOnLongClickListener(actions);
+            b.getChildAt(i).setOnTouchListener(swipe);
+        }
         line.addView(b, new LinearLayout.LayoutParams(-2, -2));
         return line;
     }
@@ -719,7 +822,10 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         if (chat == null) return;
         boolean telegram = chat.service.equals("TG");
         String[] choices = (telegram ? TG_EMOJI : WA_EMOJI).split(" ");
-        if (!all) choices = java.util.Arrays.copyOf(choices, 8);
+        if (!all) {
+            choices = java.util.Arrays.copyOf(choices, 8);
+            choices[7] = "+";
+        }
         int across = all ? 6 : 4;
         LinearLayout grid = column();
         grid.setPadding(look.dp(12), look.dp(16), look.dp(12), 0);
@@ -731,7 +837,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 .setNeutralButton("Copy text", (d, w) -> getSystemService(
                         android.content.ClipboardManager.class).setPrimaryClip(
                         android.content.ClipData.newPlainText("message", m.text)));
-        if (!all) builder.setPositiveButton("More", (d, w) -> messageActions(m, true));
+        if (!all) builder.setPositiveButton("Delete", (d, w) -> confirmDeleteMessage(chat, m));
         AlertDialog dialog = builder.create();
         java.util.function.Consumer<String> pick = emoji -> {
             dialog.dismiss();
@@ -771,12 +877,20 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             if (mine) choice.setBackground(look.box(0, look.accent, 28, 28, 28, 28));
             choice.setContentDescription(mine ? "Remove " + emoji : "React " + emoji);
             choice.setOnClickListener(v -> pick.accept(mine ? "" : emoji));
+            if (emoji.equals("+")) {
+                choice.setTextColor(look.accent);
+                choice.setContentDescription("More emoji");
+                choice.setOnClickListener(v -> {
+                    dialog.dismiss();
+                    messageActions(m, true);
+                });
+            }
             line.addView(choice, new LinearLayout.LayoutParams(0, -2, 1));
         }
         if (!all) {
-            grid.addView(look.button("Delete message", false, () -> {
+            grid.addView(look.button("Reply", false, () -> {
                 dialog.dismiss();
-                confirmDeleteMessage(chat, m);
+                replyWith(m);
             }), gap(wide(), 0, 8));
         }
         // Keeps the last row's emoji the same width as the rest.

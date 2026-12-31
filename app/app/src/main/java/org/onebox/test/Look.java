@@ -86,6 +86,16 @@ final class Look {
         return t;
     }
 
+    /** Each person or group keeps one color, on their stamp and inside their chat. */
+    int color(String title) {
+        return stamps[Math.floorMod(title.hashCode(), 3)];
+    }
+
+    /** What to write in on that color. */
+    int inkOn(String title) {
+        return !dark && Math.floorMod(title.hashCode(), 3) == 2 ? text : on;
+    }
+
     TextView avatar(String title, int sizeDp) {
         StringBuilder initials = new StringBuilder();
         for (String word : title.split("\\s+")) {
@@ -93,10 +103,9 @@ final class Look {
                 initials.appendCodePoint(Character.toUpperCase(word.codePointAt(0)));
             }
         }
-        TextView t = serif(initials.toString(), 15,
-                !dark && Math.floorMod(title.hashCode(), 3) == 2 ? text : on);
+        TextView t = serif(initials.toString(), 15, inkOn(title));
         t.setGravity(Gravity.CENTER);
-        t.setBackground(box(stamps[Math.floorMod(title.hashCode(), 3)], 0,
+        t.setBackground(box(color(title), 0,
                 sizeDp / 2, sizeDp / 2, 4, 4));
         t.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
         return t;

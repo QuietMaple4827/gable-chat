@@ -207,7 +207,10 @@ func textOf(msg *waE2E.Message) string {
 		msg.GetSecretEncryptedMessage() != nil:
 		return ""
 	}
-	return "[not supported yet]"
+	if text := otherText(msg); text != "" {
+		return text
+	}
+	return "[not supported yet: open WhatsApp]"
 }
 
 func expiryOf(msg *waE2E.Message) uint32 {
@@ -297,7 +300,7 @@ func handleMessage(c *whatsmeow.Client, evt *events.Message, live bool) {
 	emit(m{"t": "msg", "id": chat.String(), "mid": info.ID, "name": chatName, "group": info.IsGroup,
 		"sender": info.Sender.ToNonAD().String(), "senderName": senderName, "out": info.IsFromMe,
 		"ts": info.Timestamp.Unix(), "text": text, "photo": img != nil, "video": video != nil, "live": live,
-		"expiry": expiryOf(evt.Message), "muted": muted(c, chat)})
+		"reply": replyOf(evt.Message), "expiry": expiryOf(evt.Message), "muted": muted(c, chat)})
 
 	if live && video != nil && !info.IsFromMe && !evt.IsViewOnce && !evt.IsEphemeral &&
 		video.GetFileLength() <= maxVideo {
@@ -446,7 +449,7 @@ func send(c *whatsmeow.Client, chat string, msg *waE2E.Message, text, local stri
 	emit(m{"t": "msg", "id": chat, "mid": resp.ID, "name": "", "group": jid.Server == types.GroupServer,
 		"sender": "", "senderName": "", "out": true, "ts": resp.Timestamp.Unix(), "text": text,
 		"photo": local != "" && msg.GetVideoMessage() == nil,
-		"video": msg.GetVideoMessage() != nil, "local": local, "live": true, "expiry": expiry, "muted": false})
+		"video": msg.GetVideoMessage() != nil, "local": local, "live": true, "reply": replyOf(msg), "expiry": expiry, "muted": false})
 }
 
 func timer(expiry int) *waE2E.ContextInfo {

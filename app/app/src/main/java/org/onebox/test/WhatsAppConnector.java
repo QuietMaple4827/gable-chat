@@ -63,6 +63,11 @@ final class WhatsAppConnector implements Connector {
         Wa.revoke(chat.id, m.mid);
     }
 
+    public void sendReply(Store.Chat chat, String text, Store.Message to) {
+        Wa.sendReply(chat.id, text, to.mid, to.out || to.senderId == null ? "" : to.senderId,
+                to.text == null || to.text.isEmpty() ? "[photo or video]" : to.text, chat.expiry);
+    }
+
     public void loadHistory(String chatId) { }
 
     public void deleteChat(Store.Chat chat, Store.Message last) {
@@ -215,6 +220,7 @@ final class WhatsAppConnector implements Connector {
         m.senderId = o.optString("sender");
         m.sender = o.optString("senderName");
         m.text = o.getString("text");
+        m.reply = o.optString("reply");
         boolean seen = store.has(key, m.mid);
         m.video = o.optBoolean("video");
         if (o.getBoolean("photo") || m.video) {

@@ -24,10 +24,12 @@ final class Store extends SQLiteOpenHelper {
         boolean out, video;
         /** What to show under the message, and the emoji you put there ("" if none). */
         String reactions = "", myReaction = "";
+        /** The words of the message this one replies to, or "". */
+        String reply = "";
     }
 
     Store(Context context) {
-        super(context, "messages.db", null, 5);
+        super(context, "messages.db", null, 6);
     }
 
     @Override
@@ -36,7 +38,7 @@ final class Store extends SQLiteOpenHelper {
                 + " is_group INTEGER DEFAULT 0, unread INTEGER DEFAULT 0, expiry INTEGER DEFAULT 0,"
                 + " muted INTEGER DEFAULT 0, cleared INTEGER DEFAULT 0, archived INTEGER DEFAULT 0)");
         db.execSQL("CREATE TABLE messages(chat TEXT, mid TEXT, date INTEGER, seq INTEGER, out INTEGER,"
-                + " sender_id TEXT, sender TEXT, text TEXT, photo TEXT, expires INTEGER DEFAULT 0, video INTEGER DEFAULT 0,"
+                + " sender_id TEXT, sender TEXT, text TEXT, photo TEXT, expires INTEGER DEFAULT 0, video INTEGER DEFAULT 0, reply TEXT,"
                 + " PRIMARY KEY(chat, mid))");
         db.execSQL("CREATE INDEX by_date ON messages(chat, date, seq)");
         createReactions(db);
@@ -48,6 +50,7 @@ final class Store extends SQLiteOpenHelper {
         if (from < 3) db.execSQL("ALTER TABLE chats ADD COLUMN archived INTEGER DEFAULT 0");
         if (from < 4) db.execSQL("ALTER TABLE messages ADD COLUMN video INTEGER DEFAULT 0");
         if (from < 5) createReactions(db);
+        if (from < 6) db.execSQL("ALTER TABLE messages ADD COLUMN reply TEXT");
     }
 
     private static void createReactions(SQLiteDatabase db) {
@@ -126,12 +129,21 @@ final class Store extends SQLiteOpenHelper {
         v.put("text", m.text);
         v.put("expires", expires);
         v.put("video", m.video ? 1 : 0);
+        if (!m.reply.isEmpty()) v.put("reply", m.reply);
         if (m.photo != null) v.put("photo", m.photo);
         SQLiteDatabase db = getWritableDatabase();
         if (db.update("messages", v, "chat=? AND mid=?", new String[]{chat, m.mid}) == 0) {
             v.put("chat", chat);
             v.put("mid", m.mid);
             db.insert("messages", null, v);
+        }
+    }
+
+    /** A stored message's words, or "" if it isn't here. */
+    String text(String chat, String mid) {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT text FROM messages WHERE chat=? AND mid=?", new String[]{chat, mid})) {
+            return c.moveToFirst() && !c.isNull(0) ? c.getString(0) : "";
         }
     }
 
@@ -228,7 +240,7 @@ final class Store extends SQLiteOpenHelper {
     List<Message> messages(String chat) {
         List<Message> list = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery("SELECT * FROM (SELECT mid, date, seq, out,"
-                + " sender_id, sender, text, photo, video FROM messages WHERE chat=?"
+                + " sender_id, sender, text, photo, video, reply FROM messages WHERE chat=?"
                 + " ORDER BY date DESC, seq DESC LIMIT 300) ORDER BY date, seq", new String[]{chat})) {
             while (c.moveToNext()) {
                 Message m = new Message();
@@ -241,6 +253,7 @@ final class Store extends SQLiteOpenHelper {
                 m.text = c.getString(6);
                 m.photo = c.getString(7);
                 m.video = c.getInt(8) != 0;
+                m.reply = c.isNull(9) ? "" : c.getString(9);
                 addReactions(chat, m);
                 list.add(m);
             }
