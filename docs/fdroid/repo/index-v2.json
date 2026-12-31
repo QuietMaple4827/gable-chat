@@ -14,7 +14,7 @@
       }
     },
     "address": "https://quietmaple4827.github.io/gable-chat/fdroid/repo",
-    "timestamp": 1798742683000
+    "timestamp": 1798743040000
   },
   "packages": {
     "io.github.quietmaple4827.gable": {
@@ -23,7 +23,7 @@
         "categories": [
           "Internet"
         ],
-        "lastUpdated": 1798741592000,
+        "lastUpdated": 1798743040000,
         "license": "GPL-3.0-only",
         "sourceCode": "https://github.com/QuietMaple4827/gable-chat",
         "webSite": "https://quietmaple4827.github.io/gable-chat/",
@@ -46,6 +46,56 @@
         "preferredSigner": "bf768b88d4e65bb58e9b6f5c9f3baa2d8872065b34230cff733b480d94f1c4ac"
       },
       "versions": {
+        "663245aae7a95b9e0f30c1f89140058cf7b4a68d952a0253ad46db6222ee76d2": {
+          "added": 1798743040000,
+          "file": {
+            "name": "/io.github.quietmaple4827.gable_9.apk",
+            "sha256": "663245aae7a95b9e0f30c1f89140058cf7b4a68d952a0253ad46db6222ee76d2",
+            "size": 34686522
+          },
+          "manifest": {
+            "nativecode": [
+              "arm64-v8a"
+            ],
+            "versionName": "1.7",
+            "versionCode": 9,
+            "usesSdk": {
+              "minSdkVersion": 34,
+              "targetSdkVersion": 37
+            },
+            "signer": {
+              "sha256": [
+                "bf768b88d4e65bb58e9b6f5c9f3baa2d8872065b34230cff733b480d94f1c4ac"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.WAKE_LOCK"
+              },
+              {
+                "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"
+              },
+              {
+                "name": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+              },
+              {
+                "name": "android.permission.RECEIVE_BOOT_COMPLETED"
+              }
+            ]
+          }
+        },
         "09b7fc7eccc4c15126017c16fddefdb580189551f27cd27801cb61e072b44ceb": {
           "added": 1798741592000,
           "file": {

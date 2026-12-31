@@ -78,6 +78,8 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private TextView replyBar;
     private EditText replyBox;
     private boolean longPressed;
+    private boolean waOpen, tgOpen;
+    private TextView waRow, tgRow;
 
     private Rows<Store.Chat> chatRows;
     private Rows<Store.Message> messageRows;
@@ -453,23 +455,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     }
 
     /** The avatar with a small mark for the service: round green or square blue. */
-    private View markedAvatar(Store.Chat c) {
-        boolean isWa = c.service.equals("WA");
-        FrameLayout frame = new FrameLayout(this);
-        frame.addView(look.avatar(c.title, 48), new FrameLayout.LayoutParams(look.dp(48), look.dp(48)));
-        View dot = new View(this);
-        android.graphics.drawable.GradientDrawable mark = look.shape(isWa ? look.wa : look.tg, isWa ? 7 : 3);
-        mark.setStroke(look.dp(2), look.bg);
-        dot.setBackground(mark);
-        dot.setContentDescription(isWa ? "WhatsApp" : "Telegram");
-        frame.addView(dot, new FrameLayout.LayoutParams(
-                look.dp(14), look.dp(14), Gravity.BOTTOM | Gravity.END));
-        return frame;
-    }
-
     private View chatRow(Store.Chat c) {
         LinearLayout r = row(20, 10);
-        r.addView(markedAvatar(c));
+        r.addView(look.avatar(c.title, 48));
         LinearLayout middle = column();
         LinearLayout top = row(0, 0);
         TextView name = look.serif(c.title, 17, look.text);
@@ -485,7 +473,10 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         LinearLayout end = column();
         end.setGravity(Gravity.END);
         // Its own width, or the unread badge below squeezes it.
-        end.addView(look.label(when(c.lastDate), 12, look.muted, false), natural());
+        end.addView(look.label(when(c.lastDate), 13, look.muted, false), natural());
+        TextView via = look.label(c.service.toLowerCase(java.util.Locale.ROOT), 12, look.muted, false);
+        via.setContentDescription(c.service.equals("WA") ? "WhatsApp" : "Telegram");
+        end.addView(via, natural());
         if (c.unread > 0) {
             TextView n = look.label(String.valueOf(c.unread), 12, look.on, true);
             n.setGravity(Gravity.CENTER);
@@ -750,15 +741,19 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             b.addView(look.label(m.sender, 12, look.accent, true), natural());
         }
         if (!m.reply.isEmpty()) {
-            TextView q = look.label(m.reply, 13, look.text, false);
+            LinearLayout quote = row(0, 0);
+            View bar = new View(this);
+            bar.setBackgroundColor(ink);
+            quote.addView(bar, new LinearLayout.LayoutParams(look.dp(3), -1));
+            TextView q = look.label(m.reply, 13, ink, false);
             q.setMaxLines(2);
             q.setEllipsize(TextUtils.TruncateAt.END);
-            q.setMaxWidth(width);
-            q.setBackground(look.box(look.bg, 0, 6, 6, 6, 6));
-            q.setPadding(look.dp(9), look.dp(5), look.dp(9), look.dp(5));
+            q.setMaxWidth(width - look.dp(12));
+            q.setPadding(look.dp(8), look.dp(1), 0, look.dp(1));
+            quote.addView(q, natural());
             LinearLayout.LayoutParams p = natural();
-            p.bottomMargin = look.dp(4);
-            b.addView(q, p);
+            p.bottomMargin = look.dp(5);
+            b.addView(quote, p);
         }
         if (m.photo != null && m.video) {
             b.addView(videoView(m, ink), natural());
@@ -793,7 +788,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             p.topMargin = look.dp(4);
             b.addView(r, p);
         }
-        TextView time = look.label(when(m.date), 11, ink, false);
+        TextView time = look.label(when(m.date), 12, ink, false);
         b.addView(time, gravityEnd());
         // A long press anywhere on the bubble offers reactions.
         View.OnLongClickListener actions = v -> {
@@ -834,18 +829,15 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             choices[7] = "+";
         }
         int across = all ? 6 : 4;
+        LinearLayout sheet = column();
+        sheet.setPadding(look.dp(16), look.dp(14), look.dp(16), look.dp(8));
+        sheet.setBackground(look.box(look.card, look.edge, 18, 18, 18, 18));
         LinearLayout grid = column();
-        grid.setPadding(look.dp(12), look.dp(16), look.dp(12), 0);
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
         scroll.addView(grid);
-        AlertDialog.Builder builder = new AlertDialog.Builder(this)
-                .setView(scroll)
-                .setNegativeButton("Cancel", null)
-                .setNeutralButton("Copy text", (d, w) -> getSystemService(
-                        android.content.ClipboardManager.class).setPrimaryClip(
-                        android.content.ClipData.newPlainText("message", m.text)));
-        if (!all) builder.setPositiveButton("Delete", (d, w) -> confirmDeleteMessage(chat, m));
-        AlertDialog dialog = builder.create();
+        sheet.addView(scroll, new LinearLayout.LayoutParams(-1, all ? look.dp(380) : -2));
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         java.util.function.Consumer<String> pick = emoji -> {
             dialog.dismiss();
             Connector c = service.connector(chat.service);
@@ -881,7 +873,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             TextView choice = look.label(emoji, all ? 24 : 28, look.text, false);
             choice.setGravity(Gravity.CENTER);
             choice.setMinHeight(look.dp(all ? 48 : 56));
-            if (mine) choice.setBackground(look.box(0, look.accent, 28, 28, 28, 28));
+            if (mine || emoji.equals("+")) choice.setBackground(look.box(0, mine ? look.accent : look.edge, 28, 28, 28, 28));
             choice.setContentDescription(mine ? "Remove " + emoji : "React " + emoji);
             choice.setOnClickListener(v -> pick.accept(mine ? "" : emoji));
             if (emoji.equals("+")) {
@@ -892,20 +884,56 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                     messageActions(m, true);
                 });
             }
-            line.addView(choice, new LinearLayout.LayoutParams(0, -2, 1));
-        }
-        if (!all) {
-            grid.addView(look.button("Reply", false, () -> {
-                dialog.dismiss();
-                replyWith(m);
-            }), gap(wide(), 0, 8));
+            // A fixed circle inside an equal share of the row.
+            android.widget.FrameLayout cell = new android.widget.FrameLayout(this);
+            cell.addView(choice, new android.widget.FrameLayout.LayoutParams(
+                    look.dp(all ? 46 : 52), look.dp(all ? 46 : 52), Gravity.CENTER));
+            line.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
         }
         // Keeps the last row's emoji the same width as the rest.
         for (int i = choices.length; i % across != 0; i++) {
             line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         }
+        if (!all) {
+            sheetRow(sheet, "\u21a9  Reply", look.text, () -> {
+                dialog.dismiss();
+                replyWith(m);
+            });
+            sheetRow(sheet, "\u29c9  Copy text", look.text, () -> {
+                dialog.dismiss();
+                getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
+                        android.content.ClipData.newPlainText("message", m.text));
+            });
+            // Set apart and in red, so it isn't hit by accident.
+            View gapAbove = new View(this);
+            gapAbove.setBackgroundColor(look.bg);
+            sheet.addView(gapAbove, new LinearLayout.LayoutParams(-1, look.dp(8)));
+            sheetRow(sheet, "\u2715  Delete message", look.dark ? 0xFFFF9A8F : 0xFFA3261B, () -> {
+                dialog.dismiss();
+                confirmDeleteMessage(chat, m);
+            });
+        }
+        dialog.setContentView(sheet);
+        android.view.Window window = dialog.getWindow();
+        window.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(
+                new android.graphics.drawable.ColorDrawable(0), 0));
+        window.setLayout(getResources().getDisplayMetrics().widthPixels - look.dp(20), -2);
+        window.setGravity(Gravity.BOTTOM);
+        window.getAttributes().y = look.dp(10);
         dialog.show();
     }
+
+    private void sheetRow(LinearLayout sheet, String words, int color, Runnable action) {
+        View rule = new View(this);
+        rule.setBackgroundColor(look.line);
+        sheet.addView(rule, new LinearLayout.LayoutParams(-1, look.dp(1)));
+        TextView t = look.serif(words, 16, color);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setMinHeight(look.dp(52));
+        t.setOnClickListener(v -> action.run());
+        sheet.addView(t, wide());
+    }
+
 
     private void confirmDeleteMessage(Store.Chat chat, Store.Message m) {
         boolean telegram = chat.service.equals("TG");
@@ -1192,69 +1220,167 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         LinearLayout screen = column();
         screen.addView(header("Settings", 24, true));
         LinearLayout body = column();
-        body.setPadding(look.dp(20), look.dp(4), look.dp(20), look.dp(24));
+        body.setPadding(look.dp(18), look.dp(4), look.dp(18), look.dp(24));
 
-        body.addView(look.label("WhatsApp", 18, look.text, true));
-        waStatus = look.label("", 15, look.muted, false);
+        // Anything that needs you starts open.
+        boolean showWa = waOpen || !service.whatsapp.linked() || service.whatsapp.state.equals("stopped");
+        boolean showTg = tgOpen || service.telegram == null || !service.telegram.ready();
+
+        section(body, "Connections");
+        LinearLayout connections = card(body);
+        waRow = settingRow(connections, "WhatsApp", "", () -> {
+            waOpen = !waOpen;
+            built = "";
+            render();
+        });
+        waStatus = look.label("", 14, look.muted, false);
         waStatus.setTextIsSelectable(true);
-        body.addView(waStatus);
-        if (!service.whatsapp.linked()) {
-            body.addView(look.label("Enter your number with country code, get a code, then in WhatsApp: "
-                    + "Linked devices > Link a device > Link with phone number instead.",
-                    14, look.text, false), gap(wide(), 0, 8));
-            EditText phone = look.field("+1...", InputType.TYPE_CLASS_PHONE);
-            body.addView(phone, gap(wide(), 0, 8));
-            body.addView(look.button("Get pairing code", true,
-                    () -> service.whatsapp.pair(phone.getText().toString())), gap(wide(), 0, 8));
+        if (showWa) {
+            connections.addView(waStatus, gap(wide(), 0, 4));
+            if (!service.whatsapp.linked()) {
+                connections.addView(look.label("Enter your number with country code, get a code, then "
+                        + "in WhatsApp: Linked devices > Link a device > Link with phone number "
+                        + "instead.", 14, look.text, false), gap(wide(), 0, 8));
+                EditText phone = look.field("+1...", InputType.TYPE_CLASS_PHONE);
+                connections.addView(phone, gap(wide(), 0, 8));
+                connections.addView(look.button("Get pairing code", true,
+                        () -> service.whatsapp.pair(phone.getText().toString())), gap(wide(), 0, 8));
+            }
+            if (service.whatsapp.state.equals("stopped")) {
+                connections.addView(look.button("Try WhatsApp again", true, this::confirmResume),
+                        gap(wide(), 0, 8));
+            }
+            connections.addView(look.button("Open WhatsApp", false, this::openWhatsApp),
+                    gap(wide(), 0, 8));
+            if (service.whatsapp.linked()) {
+                connections.addView(look.button("Unlink WhatsApp", false, this::confirmUnlink),
+                        gap(wide(), 0, 8));
+            }
         }
-        if (service.whatsapp.state.equals("stopped")) {
-            body.addView(look.button("Try WhatsApp again", true, this::confirmResume), gap(wide(), 0, 8));
-        }
-        body.addView(look.button("Open WhatsApp", false, this::openWhatsApp), gap(wide(), 0, 8));
-        if (service.whatsapp.linked()) {
-            body.addView(look.button("Unlink WhatsApp", false, this::confirmUnlink), gap(wide(), 0, 8));
+        tgRow = settingRow(connections, "Telegram", "", () -> {
+            tgOpen = !tgOpen;
+            built = "";
+            render();
+        });
+        tgStatus = look.label("", 14, look.muted, false);
+        if (showTg) {
+            LinearLayout inner = column();
+            connections.addView(inner, gap(wide(), 0, 4));
+            inner.addView(tgStatus);
+            telegramControls(inner);
         }
 
         List<Store.AiUser> users = service.store.aiUsers();
         if (!users.isEmpty()) {
-            body.addView(look.label("People who used Meta AI", 18, look.text, true),
-                    gap(wide(), 0, 24));
-            body.addView(look.label("Tap someone to copy their number, then find them in your "
-                    + "contacts.", 14, look.muted, false));
+            section(body, "People who used Meta AI");
+            LinearLayout people = card(body);
             for (Store.AiUser u : users) {
                 String number = u.phone.isEmpty() ? "" : "+" + u.phone;
-                Button person = look.button(u.name + (number.isEmpty() || number.equals(u.name)
-                        ? "" : "\n" + number) + "\n" + service.aiPlace(u.chat, u.name) + " \u00b7 "
-                        + when(u.date), false, () -> {
-                            getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
-                                    android.content.ClipData.newPlainText("contact",
-                                            number.isEmpty() ? u.name : number));
-                            service.error("Copied");
-                        });
-                person.setMaxLines(8);
-                body.addView(person, gap(wide(), 0, 8));
+                String detail = (number.isEmpty() || number.equals(u.name) ? "" : number + "\n")
+                        + service.aiPlace(u.chat, u.name) + " \u00b7 " + when(u.date);
+                LinearLayout entry = column();
+                entry.addView(look.serif(u.name, 15, look.text));
+                entry.addView(look.label(detail, 14, look.muted, false));
+                listEntry(people, entry, "Copy", () -> {
+                    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
+                            android.content.ClipData.newPlainText("contact",
+                                    number.isEmpty() ? u.name : number));
+                    service.error("Copied");
+                });
             }
         }
 
         List<Store.Chat> hidden = service.store.aiHidden();
         if (!hidden.isEmpty()) {
-            body.addView(look.label("Blocked because of Meta AI", 18, look.text, true),
-                    gap(wide(), 0, 24));
-            body.addView(look.label("Meta AI or Muse showed up in these, so Gable throws their "
-                    + "messages away. Tap one to let new messages in again.", 14, look.muted, false));
+            section(body, "Blocked chats");
+            body.addView(look.label("Meta AI or Muse showed up, so their messages are thrown away.",
+                    14, look.muted, false), gap(wide(), 0, 0));
+            LinearLayout blocked = card(body);
             for (Store.Chat chat : hidden) {
-                body.addView(look.button(chat.title.isEmpty() ? "Chat without a name" : chat.title,
-                        false, () -> {
-                            service.whatsapp.allowAi(chat.id);
-                            service.store.showAfterAi(chat.key);
-                            go("chats");
-                        }), gap(wide(), 0, 8));
+                LinearLayout entry = column();
+                entry.addView(look.serif(chat.title.isEmpty() ? "Chat without a name" : chat.title,
+                        15, look.text));
+                listEntry(blocked, entry, "Allow", () -> {
+                    service.whatsapp.allowAi(chat.id);
+                    service.store.showAfterAi(chat.key);
+                    go("chats");
+                });
             }
         }
 
-        body.addView(look.label("Telegram", 18, look.text, true), gap(wide(), 0, 24));
-        tgStatus = look.label("", 15, look.muted, false);
-        body.addView(tgStatus);
+        section(body, "Phone");
+        LinearLayout phoneCard = card(body);
+        settingRow(phoneCard, "Run in background", "\u203a", this::allowBackground);
+        settingRow(phoneCard, "Hide \"connected\" notice", "\u203a", () -> startActivity(
+                new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, "service")));
+        body.addView(look.label("Received photos are saved to Pictures/OneBox.", 14, look.muted, false),
+                gap(wide(), 0, 6));
+        section(body, "About");
+        body.addView(look.label("All your chats, under one roof.", 14, look.muted, false),
+                gap(wide(), 0, 4));
+        LinearLayout about = card(body);
+        settingRow(about, "Contact", "gablechat@fastmail.com \u203a", () -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_SENDTO,
+                        Uri.parse("mailto:gablechat@fastmail.com")));
+            } catch (android.content.ActivityNotFoundException e) {
+                service.error("No email app found. Write to gablechat@fastmail.com");
+            }
+        });
+        body.addView(look.label("Made by Patrick with hopes of peace and privacy \ud83d\ude42", 14,
+                look.muted, false), gap(wide(), 0, 10));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(body);
+        screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(screen);
+    }
+
+    private void section(LinearLayout body, String title) {
+        body.addView(look.serif(title, 16, look.text), gap(wide(), 0, 18));
+    }
+
+    private LinearLayout card(LinearLayout body) {
+        LinearLayout card = column();
+        card.setPadding(look.dp(14), look.dp(2), look.dp(14), look.dp(2));
+        card.setBackground(look.box(look.card, look.line, 10, 10, 10, 10));
+        body.addView(card, gap(wide(), 0, 6));
+        return card;
+    }
+
+    private void divide(LinearLayout card) {
+        if (card.getChildCount() == 0) return;
+        View rule = new View(this);
+        rule.setBackgroundColor(look.line);
+        card.addView(rule, new LinearLayout.LayoutParams(-1, look.dp(1)));
+    }
+
+    /** A tappable line in a card. Returns the text on its right, to update later. */
+    private TextView settingRow(LinearLayout card, String name, String value, Runnable action) {
+        divide(card);
+        LinearLayout r = row(0, 0);
+        r.setMinimumHeight(look.dp(52));
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.addView(look.label(name, 15, look.text, false), grow());
+        TextView right = look.label(value, 15, look.muted, false);
+        r.addView(right, natural());
+        r.setOnClickListener(v -> action.run());
+        card.addView(r, wide());
+        return right;
+    }
+
+    private void listEntry(LinearLayout card, LinearLayout words, String action, Runnable run) {
+        divide(card);
+        LinearLayout r = row(0, 8);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.addView(words, grow());
+        r.addView(look.label(action, 15, look.accent, true), natural());
+        r.setOnClickListener(v -> run.run());
+        card.addView(r, wide());
+    }
+
+    private void telegramControls(LinearLayout body) {
         switch (tgState()) {
             case "keys": {
                 EditText id = look.field("api_id", InputType.TYPE_CLASS_NUMBER);
@@ -1300,14 +1426,6 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                     gap(wide(), 0, 8));
         }
 
-        body.addView(look.label("Phone", 18, look.text, true), gap(wide(), 0, 24));
-        body.addView(look.label("Received photos are saved to Pictures/OneBox.", 14, look.muted, false));
-        body.addView(look.button("Allow running in background", false, this::allowBackground),
-                gap(wide(), 0, 8));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(body);
-        screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        root.addView(screen);
     }
 
     private void ask(LinearLayout body, String label, int type) {
@@ -1332,6 +1450,12 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         waStatus.setText("Status: " + service.whatsapp.state
                 + (service.whatsapp.stopReason.isEmpty() ? "" : "\n" + service.whatsapp.stopReason)
                 + (service.whatsapp.code.isEmpty() ? "" : "\n\nYour code: " + service.whatsapp.code));
+        String wa = service.whatsapp.state;
+        waRow.setText(wa.equals("connected") ? "Connected \u203a" : wa.equals("unlinked")
+                || wa.equals("loggedout") ? "Not linked" : wa.equals("stopped") ? "Stopped"
+                : "Connecting\u2026");
+        tgRow.setText(service.telegram != null && service.telegram.ready()
+                ? "Connected \u203a" : "Not connected");
         TelegramConnector t = service.telegram;
         String status = t != null && t.ready() ? "Status: connected" : "Status: not connected";
         if (t != null && t.checking) {

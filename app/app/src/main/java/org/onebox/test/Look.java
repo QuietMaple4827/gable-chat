@@ -26,7 +26,7 @@ final class Look {
         bg = dark ? 0xFF1F1A16 : 0xFFF4ECDD;
         card = dark ? 0xFF2C241E : 0xFFFFFAF0;
         text = dark ? 0xFFEFE6D4 : 0xFF2B2420;
-        muted = dark ? 0xFFB5A692 : 0xFF6B5F54;
+        muted = dark ? 0xFFC9BBA6 : 0xFF4D433B;
         line = dark ? 0xFF46392E : 0xFFD9CCB4;
         edge = dark ? 0xFF8B7A66 : 0xFF2B2420;
         soft = card;
@@ -34,8 +34,9 @@ final class Look {
         on = dark ? 0xFF1F1A16 : 0xFFFFF7EA;
         wa = dark ? 0xFF8FCF9A : 0xFF3F7A4A;
         tg = dark ? 0xFF8AB8E0 : 0xFF2F6690;
-        stamps = dark ? new int[]{0xFFD9794E, 0xFF8FAE8F, 0xFFDCB45C}
-                : new int[]{0xFFA84C25, 0xFF4F6B52, 0xFFC99A3B};
+        stamps = dark
+                ? new int[]{0xFFD9794E, 0xFF8FAE8F, 0xFFDCB45C, 0xFF8AB8E0, 0xFFC99BBE, 0xFF6FBDB5}
+                : new int[]{0xFFA84C25, 0xFF4F6B52, 0xFFC99A3B, 0xFF2F6690, 0xFF7B4B6E, 0xFF1F6F6A};
     }
 
     int dp(int v) {
@@ -88,12 +89,12 @@ final class Look {
 
     /** Each person or group keeps one color, on their stamp and inside their chat. */
     int color(String title) {
-        return stamps[Math.floorMod(title.hashCode(), 3)];
+        return stamps[Math.floorMod(title.hashCode(), stamps.length)];
     }
 
     /** What to write in on that color. */
     int inkOn(String title) {
-        return !dark && Math.floorMod(title.hashCode(), 3) == 2 ? text : on;
+        return !dark && Math.floorMod(title.hashCode(), stamps.length) == 2 ? text : on;
     }
 
     TextView avatar(String title, int sizeDp) {
@@ -103,7 +104,8 @@ final class Look {
                 initials.appendCodePoint(Character.toUpperCase(word.codePointAt(0)));
             }
         }
-        TextView t = serif(initials.toString(), 15, inkOn(title));
+        TextView t = serif(initials.toString(),
+                initials.codePointCount(0, initials.length()) > 2 ? 12 : 15, inkOn(title));
         t.setGravity(Gravity.CENTER);
         t.setBackground(box(color(title), 0,
                 sizeDp / 2, sizeDp / 2, 4, 4));
