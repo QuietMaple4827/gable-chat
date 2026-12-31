@@ -21,3 +21,11 @@ func TestBusinessTemplateIsReadable(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestHDCopyIsNotASecondMessage(t *testing.T) {
+	msg := &waE2E.Message{AssociatedChildMessage: &waE2E.FutureProofMessage{
+		Message: &waE2E.Message{ImageMessage: &waE2E.ImageMessage{}}}}
+	if got := textOf(msg); got != "" {
+		t.Fatalf("%q", got)
+	}
+}

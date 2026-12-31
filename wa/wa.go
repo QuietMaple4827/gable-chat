@@ -195,6 +195,10 @@ func name(c *whatsmeow.Client, jid types.JID, push string) string {
 
 func textOf(msg *waE2E.Message) string {
 	switch {
+	// An extra copy of something already shown, such as the HD version of a photo, or the
+	// wrapper around an album whose photos arrive one by one.
+	case msg.GetAssociatedChildMessage() != nil, msg.GetAlbumMessage() != nil:
+		return ""
 	case msg.GetConversation() != "":
 		return msg.GetConversation()
 	case msg.GetExtendedTextMessage() != nil:

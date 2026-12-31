@@ -347,6 +347,25 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         return p;
     }
 
+    private View archiveIcon() {
+        archiveButton = new FrameLayout(this);
+        ImageView box = new ImageView(this);
+        box.setImageResource(R.drawable.ic_archive);
+        box.setColorFilter(look.text);
+        archiveButton.addView(box, new FrameLayout.LayoutParams(look.dp(24), look.dp(24), Gravity.CENTER));
+        archiveCount = look.label("", 10, look.on, true);
+        archiveCount.setGravity(Gravity.CENTER);
+        archiveCount.setMinWidth(look.dp(16));
+        archiveCount.setPadding(look.dp(4), 0, look.dp(4), 0);
+        archiveCount.setBackground(look.shape(look.accent, 8));
+        archiveCount.setVisibility(View.GONE);
+        archiveButton.addView(archiveCount, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
+        archiveButton.setLayoutParams(new LinearLayout.LayoutParams(look.dp(44), look.dp(48)));
+        archiveButton.setOnClickListener(v -> go("archived"));
+        archiveButton.setVisibility(View.GONE);
+        return archiveButton;
+    }
+
     private View iconButton(String glyph, String description, int sp, Runnable action) {
         TextView t = look.label(glyph, sp, look.text, false);
         t.setGravity(Gravity.CENTER);
@@ -405,7 +424,8 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     // Chat list.
 
-    private TextView archivedRow;
+    private FrameLayout archiveButton;
+    private TextView archiveCount;
 
     private void buildChats() {
         search = "";
@@ -422,9 +442,18 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         head.addView(iconButton("\u2315", "Search", 28, () -> {
             boolean show = find.getVisibility() == View.GONE;
             find.setVisibility(show ? View.VISIBLE : View.GONE);
-            if (show) find.requestFocus();
-            else find.setText("");
+            android.view.inputmethod.InputMethodManager keys =
+                    getSystemService(android.view.inputmethod.InputMethodManager.class);
+            if (show) {
+                find.requestFocus();
+                // Posted, because the box has only just become visible.
+                find.post(() -> keys.showSoftInput(find, 0));
+            } else {
+                find.setText("");
+                keys.hideSoftInputFromWindow(find.getWindowToken(), 0);
+            }
         }));
+        head.addView(archiveIcon());
         head.addView(iconButton("\u22ee", "Settings", 24, () -> go("settings")));
         screen.addView(head);
         screen.addView(find, inset());
@@ -437,13 +466,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         screen.addView(rule, new LinearLayout.LayoutParams(-1, look.dp(2)));
         ListView list = listView(chatRows);
         ruled(list);
-        archivedRow = look.label("", 14, look.muted, false);
-        archivedRow.setPadding(look.dp(20), look.dp(18), look.dp(20), look.dp(18));
-        archivedRow.setOnClickListener(v -> go("archived"));
-        LinearLayout foot = column();
-        foot.addView(archivedRow, wide());
-        foot.setPadding(0, 0, 0, look.dp(72)); // so the + button never sits on it
-        list.addFooterView(foot, null, false);
+        // So the last chat can scroll clear of the + button.
+        list.setPadding(0, 0, 0, look.dp(72));
+        list.setClipToPadding(false);
         list.setOnItemClickListener((p, v, i, id) -> open(chatRows.getItem(i).key));
         list.setOnItemLongClickListener((p, v, i, id) -> {
             chatMenu(chatRows.getItem(i));
@@ -509,13 +534,17 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         List<Store.Chat> list = service.store.chats();
         if (search.isEmpty()) {
             long archived = list.stream().filter(c -> c.archived).count();
-            archivedRow.setText("Archived (" + archived + ")");
-            archivedRow.setVisibility(archived > 0 ? View.VISIBLE : View.GONE);
+            // The number is how many archived chats have something new.
+            long fresh = list.stream().filter(c -> c.archived && c.unread > 0).count();
+            archiveButton.setVisibility(archived > 0 ? View.VISIBLE : View.GONE);
+            archiveCount.setVisibility(fresh > 0 ? View.VISIBLE : View.GONE);
+            archiveCount.setText(fresh > 99 ? "99+" : String.valueOf(fresh));
+            archiveButton.setContentDescription(fresh > 0
+                    ? "Archived chats, " + fresh + " with new messages" : "Archived chats");
             list.removeIf(c -> c.archived);
         } else {
             // Searching looks everywhere, archived chats included.
             list.removeIf(c -> !c.title.toLowerCase().contains(search));
-            archivedRow.setVisibility(View.GONE);
         }
         chatRows.show(list);
     }
