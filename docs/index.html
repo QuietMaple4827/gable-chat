@@ -29,10 +29,28 @@ details h3 { font-size:1rem; margin:1rem 0 0; }
 .panel h2:first-child { margin-top:1.25rem; }
 .panel .shots { flex-wrap:wrap; justify-content:center; overflow:visible; margin-top:1.25rem; }
 .panel .shots img { width:calc(50% - .4rem); }
+.phone { display:none; }
+@media (min-width: 52rem) {
+  main { max-width:62rem; padding-top:3.5rem; }
+  .hero { display:grid; grid-template-columns:minmax(0,1fr) 17rem; gap:4rem; align-items:center; }
+  .phone { display:block; }
+  .phone img { width:100%; height:auto; border-radius:1.6rem; border:6px solid var(--soft); outline:1px solid var(--muted); margin:0; }
+  h1 { font-size:3rem; }
+  .get { display:inline-block; padding:.8rem 1.6rem; margin:1rem .6rem 0 0; }
+  .tabs { justify-content:center; margin-top:3rem; }
+  .tabs a { flex:0 0 9rem; }
+  .panel { max-width:40rem; margin:0 auto; }
+  #screens { max-width:none; }
+  #screens .shots { display:grid; grid-template-columns:repeat(3,minmax(0,16rem)); justify-content:center; gap:1.5rem; }
+  #screens .shots img { width:100%; }
+  #screens p, main > p { text-align:center; }
+}
 </style>
 </head>
 <body>
 <main>
+<header class="hero">
+<div class="intro">
 <img src="icon.svg" alt="">
 <h1>Gable Chat</h1>
 <p>Your WhatsApp and Telegram chats in one list. Everything stays on your phone.</p>
@@ -41,6 +59,12 @@ details h3 { font-size:1rem; margin:1rem 0 0; }
 <p><small>F-Droid brings you updates. The APK doesn't update itself: for a new version, come back here and download it again.</small></p>
 <p><small>Android 14 or newer.</small></p>
 <p class="note"><strong>Before you start:</strong> this is not an official app. WhatsApp can ban a phone number for using it, possibly for good.</p>
+</div>
+<picture class="phone">
+<source srcset="shots/list-dark.png" media="(prefers-color-scheme: dark)">
+<img src="shots/list-light.png" alt="The Gable Chat list">
+</picture>
+</header>
 <nav class="tabs" role="tablist" aria-label="About Gable Chat"><a role="tab" id="tab-install" aria-controls="install" href="#install">Install</a><a role="tab" id="tab-screens" aria-controls="screens" href="#screens">Screens</a><a role="tab" id="tab-guide" aria-controls="guide" href="#guide">Guide</a><a role="tab" id="tab-risk" aria-controls="risk" href="#risk">Risk</a></nav>
 <section class="panel" role="tabpanel" id="install" aria-labelledby="tab-install">
 <h2>With F-Droid (updates itself)</h2>
