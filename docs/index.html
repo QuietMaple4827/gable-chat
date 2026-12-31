@@ -63,7 +63,7 @@ figure { margin:0; min-width:0; }
 <p>WhatsApp and Telegram together. Everything stays on your phone.</p>
 <a class="get" href="#install">Download with F-Droid</a>
 <a class="get" href="https://github.com/QuietMaple4827/gable-chat/releases/latest/download/GableChat.apk">Download APK</a>
-<p><small>F-Droid brings you updates. The APK doesn't update itself: for a new version, come back here and download it again. Android 14 or newer. <strong>Gable Chat isn't made or endorsed by WhatsApp. Using it can get your number banned, possibly for good.</strong></small></p>
+<p><small>F-Droid brings you updates. The APK doesn't update itself: for a new version, come back here and download it again. Android 14 or newer. <strong>Gable Chat isn't made or endorsed by WhatsApp. Using it can get your number banned, possibly for good.</strong> <a id="see-risks" href="#risk">See risks</a></small></p>
 </header>
 <figure>
 <div class="shots">
@@ -166,6 +166,13 @@ function show(id){
 }
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 show(location.hash.slice(1));
+// The panel is hidden until shown, so bring the tabs into view afterwards.
+document.getElementById('see-risks').addEventListener('click', e => {
+  e.preventDefault();
+  history.replaceState(null,'','#risk');
+  show('risk');
+  document.querySelector('.tabs').scrollIntoView({behavior:'smooth'});
+});
 </script>
 </body>
 </html>
