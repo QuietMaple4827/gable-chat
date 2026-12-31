@@ -4,177 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Gable Chat</title>
+<title>Gable Chat: all your chats, under one roof</title>
 <link rel="icon" href="icon.svg">
-<style>
-:root { --bg:#f4ecdd; --text:#2b2420; --muted:#6b5f54; --soft:#fffaf0; --accent:#a84c25; --on:#fff7ea; }
-@media (prefers-color-scheme: dark) { :root { --bg:#1f1a16; --text:#efe6d4; --muted:#b5a692; --soft:#2c241e; --accent:#d9794e; --on:#1f1a16; } }
-body { margin:0; background:var(--bg); color:var(--text); font:17px/1.6 system-ui,sans-serif; }
-main { max-width:34rem; margin:0 auto; padding:2.5rem 1.25rem 4rem; }
-img { width:72px; height:72px; }
-h1 { font-family:serif; margin:.75rem 0 0; font-size:2rem; }
-h2 { font-size:1.15rem; margin-top:2.25rem; }
-a { color:var(--accent); }
-.get { display:block; text-align:center; background:var(--accent); color:var(--on); border-radius:2rem; padding:.9rem; margin-top:1.5rem; text-decoration:none; font-weight:600; }
-small { color:var(--muted); }
-small strong { color:var(--text); }
-details { background:var(--soft); border-radius:.8rem; padding:.9rem 1rem; margin-top:1rem; }
-summary { cursor:pointer; font-weight:600; }
-details h3 { font-size:1rem; margin:1rem 0 0; }
-.shots { display:flex; gap:.75rem; overflow-x:auto; scroll-snap-type:x mandatory; padding-bottom:.5rem; }
-.shots img { width:13rem; max-width:none; height:auto; border-radius:.8rem; border:1px solid var(--muted); scroll-snap-align:start; margin:0; }
-.tabs { position:sticky; top:0; z-index:2; display:flex; gap:.25rem; background:var(--bg); padding:.6rem 0; margin-top:1.25rem; border-bottom:2px solid var(--text); }
-.tabs a { flex:1; text-align:center; padding:.6rem .2rem; border-radius:2rem; color:var(--text); text-decoration:none; font-weight:600; }
-.tabs a[aria-selected="true"] { background:var(--accent); color:var(--on); }
-.panel h2:first-child { margin-top:1.25rem; }
-.shots { margin-top:1.75rem; }
-.shots picture { flex:none; }
-.shots + p { text-align:center; margin-top:0; }
-figure { margin:0; min-width:0; }
-.panel h2 { break-after:avoid; }
-@media (min-width: 70rem) {
-  main { max-width:82rem; padding:3rem 2.5rem 4rem; }
-  .top { display:grid; grid-template-columns:minmax(0,26rem) minmax(0,1fr); gap:3.5rem; align-items:center; }
-  h1 { font-size:3.2rem; }
-  .get { display:inline-block; padding:.8rem 1.5rem; margin:1rem .5rem 0 0; }
-  .shots { gap:1rem; overflow:visible; margin-top:0; padding:0; align-items:flex-start; }
-  .shots picture { flex:1; }
-  .shots img { width:100%; }
-  .shots picture:nth-child(2) { margin-top:2rem; }
-  .shots picture:nth-child(3) { margin-top:4rem; }
-  .tabs { justify-content:center; margin-top:3rem; }
-  .tabs a { flex:0 0 10rem; }
-  .panel { display:grid; grid-template-columns:repeat(auto-fit,minmax(20rem,1fr)); column-gap:3.5rem; align-items:start; margin-top:1rem; }
-  .panel[hidden] { display:none; }
-  .panel h2, .panel h3 { margin-top:1.25rem; font-size:1.15rem; }
-  .panel ul, .panel ol { padding-left:1.25rem; }
-  .foot { display:flex; justify-content:center; gap:2rem; margin-top:3rem; border-top:1px solid var(--muted); }
-}
-.tag { font:italic 1.45rem/1.35 serif; margin:.5rem 0 0; }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="wrap">
+<header class="top"><a class="brand" href="./"><img src="icon.svg" alt="">Gable Chat</a><nav><a href="install.html">Install</a><a href="guide.html">Guide</a><a href="risk.html">Risks</a></nav></header>
 <main>
-<div class="top">
-<header class="hero">
-<img src="icon.svg" alt="">
-<h1>Gable Chat</h1>
-<p class="tag">All your chats, under one roof.</p>
-<p>WhatsApp and Telegram together. Everything stays on your phone.</p>
-<a class="get" href="#install">Download with F-Droid</a>
-<a class="get" href="https://github.com/QuietMaple4827/gable-chat/releases/latest/download/GableChat.apk">Download APK</a>
-<p><a href="https://tally.so/r/5XL5EQ">Want it on Google Play? Sign up to help test it</a></p>
-<p><small>F-Droid brings you updates. The APK doesn't update itself: for a new version, come back here and download it again. Android 14 or newer. <strong>Gable Chat isn't made or endorsed by WhatsApp. Using it can get your number banned, possibly for good.</strong> <a id="see-risks" href="#risk">See risks</a></small></p>
-</header>
-<figure>
-<div class="shots">
-<picture><source srcset="shots/list-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/list-light.png" alt="The chat list"></picture>
-<picture><source srcset="shots/chat-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/chat-light.png" alt="A chat with a reply and reactions"></picture>
-<picture><source srcset="shots/menu-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/menu-light.png" alt="The press-and-hold menu"></picture>
-</div>
-</figure>
-</div>
-<nav class="tabs" role="tablist" aria-label="About Gable Chat"><a role="tab" id="tab-install" aria-controls="install" href="#install">Install</a><a role="tab" id="tab-guide" aria-controls="guide" href="#guide">Guide</a><a role="tab" id="tab-risk" aria-controls="risk" href="#risk">Risk</a></nav>
-<section class="panel" role="tabpanel" id="install" aria-labelledby="tab-install">
-<div>
-<h2>With F-Droid (updates itself)</h2>
-<ol>
-<li>Install F-Droid from <a href="https://f-droid.org">f-droid.org</a> if you don't have it.</li>
-<li>On your phone, tap <a href="https://quietmaple4827.github.io/gable-chat/fdroid/repo?fingerprint=F60C602918AF9E9AA61CA3073C6FA815722CAEA9B89A2FB543FA63F342986270">add the Gable Chat source</a> and choose F-Droid. Then confirm.</li>
-<li>Search F-Droid for <em>Gable Chat</em> and install it.</li>
-</ol>
-<p>If the link doesn't open F-Droid: in F-Droid go to Settings, Repositories, add a new one, and paste this address:</p>
-<p style="word-break:break-all;user-select:all">https://quietmaple4827.github.io/gable-chat/fdroid/repo?fingerprint=F60C602918AF9E9AA61CA3073C6FA815722CAEA9B89A2FB543FA63F342986270</p>
-<p>Already installed it from the download button? F-Droid will update that copy; you don't need to reinstall.</p>
-</div>
-<div>
-<h2>Or install the APK</h2>
-<ol>
-<li>Tap <em>Download APK</em> on your phone, then open the file.</li>
-<li>If Android asks, allow your browser to install apps.</li>
-<li>Open Gable Chat and allow notifications.</li>
-</ol>
-</div>
-</section>
-<section class="panel" role="tabpanel" id="guide" aria-labelledby="tab-guide">
-<div>
-<h2>Set up</h2>
-<ol>
-<li>Create your own Telegram API ID and hash (free, once):
-<ol>
-<li>Go to <a href="https://my.telegram.org">my.telegram.org</a> and log in with your Telegram number. The code arrives in your Telegram app.</li>
-<li>Open <em>API development tools</em>, give the app any title and short name, pick <em>Android</em>, and save.</li>
-<li>Keep the <em>api_id</em> and <em>api_hash</em> to yourself.</li>
-</ol></li>
-<li>In Gable Chat, tap the three dots and enter the two values.</li>
-<li>Telegram: enter your number, then the code sent to your Telegram app.</li>
-<li>WhatsApp: enter your number, then type the pairing code into WhatsApp under <em>Linked devices &rarr; Link with phone number instead</em>.</li>
-<li>Tap <em>Allow running in background</em>.</li>
-</ol>
-</div>
-<div>
-<h2>Keep it working</h2>
-<ul>
-<li>Open WhatsApp at least every 14 days.</li>
-<li>Keep the official apps for calls.</li>
-<li>Received photos and videos are in <em>Pictures/Gable</em>.</li>
-</ul>
-</div>
-</section>
-<section class="panel" role="tabpanel" id="risk" aria-labelledby="tab-risk">
-<div>
-<h3>What it does</h3>
-<ul>
-<li>Brings your WhatsApp and Telegram chats under one roof.</li>
-<li>Connects to WhatsApp as a linked device, like WhatsApp Web. The official WhatsApp stays on your phone.</li>
-<li>Runs entirely on your phone. There is no Gable server, no analytics and no ads. It talks to WhatsApp and Telegram, and opens a web link only if you tap it.</li>
-<li>Keeps your messages in the app's private storage, left out of Android backups. Received photos and videos are saved to your gallery, which you can switch off.</li>
-<li>Reads your phone contacts only if you allow it when you first tap a call button. Calls are made by WhatsApp or Telegram, not by Gable.</li>
-<li>Can be locked with your fingerprint or screen PIN, in Settings.</li>
-<li>Sends only what you send. No bulk or automatic messages.</li>
-</ul>
-</div>
-<div>
-<h3>The WhatsApp risk</h3>
-<ul>
-<li><strong>WhatsApp's terms don't allow unofficial apps like this.</strong> It can warn, restrict or ban your number, temporarily or permanently. A ban can cost you your chats and groups, and an appeal may not work.</li>
-<li>Nobody outside WhatsApp knows how likely that is. There is no published ban rate.</li>
-<li>The WhatsApp connection uses <a href="https://github.com/tulir/whatsmeow">whatsmeow</a>, a widely used open-source library, also behind the <a href="https://github.com/mautrix/whatsapp">mautrix WhatsApp bridge</a>. Being popular doesn't make it approved: some of its users <a href="https://github.com/tulir/whatsmeow/issues/810">have reported account warnings</a>.</li>
-<li>To keep the risk down: don't message strangers or send the same message to many people. If Gable says WhatsApp refused the connection, check official WhatsApp before trying again.</li>
-<li>If losing your number's WhatsApp account would be serious, don't link it.</li>
-</ul>
-</div>
-<div>
-<h3>Also worth knowing</h3>
-<ul>
-<li>Telegram allows other apps, as long as you use your own API ID and follow its rules.</li>
-<li>This is a small personal project with no independent security review. The <a href="https://github.com/QuietMaple4827/gable-chat">source code</a> is public, so anyone can check it.</li>
-</ul>
-</div>
-</section>
-<footer class="foot">
-<p><small>Contact: <a href="mailto:gablechat@fastmail.com">gablechat@fastmail.com</a></small></p>
-<p><small><a href="https://github.com/QuietMaple4827/gable-chat">Source code</a> (GPL-3.0)</small></p>
-</footer>
-</main>
 <script>
-// One panel at a time. Without scripts, everything simply shows.
-const panels=[...document.querySelectorAll('.panel')], tabs=[...document.querySelectorAll('.tabs a')];
-function show(id){
-  if(id==='fdroid') id='install';
-  const on=panels.find(p=>p.id===id)||panels[0];
-  panels.forEach(p=>p.hidden=p!==on);
-  tabs.forEach(t=>t.setAttribute('aria-selected',t.getAttribute('aria-controls')===on.id));
-}
-addEventListener('hashchange',()=>show(location.hash.slice(1)));
-show(location.hash.slice(1));
-// The panel is hidden until shown, so bring the tabs into view afterwards.
-document.getElementById('see-risks').addEventListener('click', e => {
-  e.preventDefault();
-  history.replaceState(null,'','#risk');
-  show('risk');
-  document.querySelector('.tabs').scrollIntoView({behavior:'smooth'});
-});
+// Links to parts of the earlier one-page site still lead somewhere.
+const old={install:'install',fdroid:'install',guide:'guide',risk:'risk'}[location.hash.slice(1)];
+if(old) location.replace(old+'.html');
 </script>
+<div class="hero">
+<div>
+<h1>All your chats, under one roof.</h1>
+<p class="lead">WhatsApp and Telegram in one list, kept on your phone.</p>
+<div class="actions"><a class="btn main" href="install.html">Get it with F-Droid</a><a class="btn" href="https://github.com/QuietMaple4827/gable-chat/releases/latest/download/GableChat.apk">Download APK</a></div>
+<p class="fine">Android 14 or newer. Only F-Droid updates it for you.</p>
+<p class="fine"><strong>Gable Chat isn't made or endorsed by WhatsApp. Using it can get your number banned, possibly for good.</strong> <a href="risk.html">See risks</a></p>
+</div>
+<div class="phones"><picture><source srcset="shots/list-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/list-light.png" alt="The chat list"></picture><picture><source srcset="shots/chat-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/chat-light.png" alt="A chat"></picture><picture><source srcset="shots/menu-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/menu-light.png" alt="The press-and-hold menu"></picture></div>
+</div>
+</main>
+<footer><a href="https://tally.so/r/5XL5EQ">Help test on Google Play</a><a href="mailto:gablechat@fastmail.com">gablechat@fastmail.com</a><span><a href="https://github.com/QuietMaple4827/gable-chat">Source code</a> (GPL-3.0)</span></footer>
+</div>
 </body>
 </html>

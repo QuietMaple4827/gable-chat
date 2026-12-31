@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Risks - Gable Chat</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="brand" href="./"><img src="icon.svg" alt="">Gable Chat</a><nav><a href="install.html">Install</a><a href="guide.html">Guide</a><a href="risk.html" aria-current="page">Risks</a></nav></header>
+<main class="page">
+<h1>Risks</h1>
+<div class="cols"><section>
+<h2>What it does</h2>
+<ul>
+<li>Brings your WhatsApp and Telegram chats under one roof.</li>
+<li>Connects to WhatsApp as a linked device, like WhatsApp Web. The official WhatsApp stays on your phone.</li>
+<li>Runs entirely on your phone. There is no Gable server, no analytics and no ads. It talks to WhatsApp and Telegram, and opens a web link only if you tap it.</li>
+<li>Keeps your messages in the app's private storage, left out of Android backups. Received photos and videos are saved to your gallery, which you can switch off.</li>
+<li>Reads your phone contacts only if you allow it when you first tap a call button. Calls are made by WhatsApp or Telegram, not by Gable.</li>
+<li>Can be locked with your fingerprint or screen PIN, in Settings.</li>
+<li>Sends only what you send. No bulk or automatic messages.</li>
+</ul>
+</section><section>
+<h2>The WhatsApp risk</h2>
+<ul>
+<li><strong>WhatsApp's terms don't allow unofficial apps like this.</strong> It can warn, restrict or ban your number, temporarily or permanently. A ban can cost you your chats and groups, and an appeal may not work.</li>
+<li>Nobody outside WhatsApp knows how likely that is. There is no published ban rate.</li>
+<li>The WhatsApp connection uses <a href="https://github.com/tulir/whatsmeow">whatsmeow</a>, a widely used open-source library, also behind the <a href="https://github.com/mautrix/whatsapp">mautrix WhatsApp bridge</a>. Being popular doesn't make it approved: some of its users <a href="https://github.com/tulir/whatsmeow/issues/810">have reported account warnings</a>.</li>
+<li>To keep the risk down: don't message strangers or send the same message to many people. If Gable says WhatsApp refused the connection, check official WhatsApp before trying again.</li>
+<li>If losing your number's WhatsApp account would be serious, don't link it.</li>
+</ul>
+</section><section>
+<h2>Also worth knowing</h2>
+<ul>
+<li>Telegram allows other apps, as long as you use your own API ID and follow its rules.</li>
+<li>This is a small personal project with no independent security review. The <a href="https://github.com/QuietMaple4827/gable-chat">source code</a> is public, so anyone can check it.</li>
+</ul>
+</section></div>
+</main>
+<footer><a href="https://tally.so/r/5XL5EQ">Help test on Google Play</a><a href="mailto:gablechat@fastmail.com">gablechat@fastmail.com</a><span><a href="https://github.com/QuietMaple4827/gable-chat">Source code</a> (GPL-3.0)</span></footer>
+</div>
+</body>
+</html>
