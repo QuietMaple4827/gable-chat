@@ -61,3 +61,6 @@ strong { font-weight:600; }
 .gallery .side img { opacity:.35; transform:scale(.94); }
 .gallery .side figcaption { opacity:0; }
 body { overflow-x:clip; }
+/* The tab above already names the page; this is left for screen readers. */
+.page h1.hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; margin:0; }
+.page h1.hidden + * { margin-top:1.75rem; }
