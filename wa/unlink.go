@@ -25,6 +25,7 @@ func Unlink() {
 			}
 		}
 		clear(revealKeys)
+		_ = os.Remove(aiFile)
 		emit(m{"t": "removed"})
 		if err := newClient(); err != nil {
 			fail("Restart the app to link again")

@@ -83,7 +83,7 @@ public class ConnectorService extends Service {
                 "reminders", "Reminders", NotificationManager.IMPORTANCE_DEFAULT));
         startForeground(1, new Notification.Builder(this, "service")
                         .setSmallIcon(R.drawable.ic_bubble)
-                        .setContentTitle("Gable Chat is connected")
+                        .setContentTitle(getApplicationInfo().loadLabel(getPackageManager()) + " is connected")
                         .setContentIntent(openApp("chat", null))
                         .build(),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING);
@@ -184,6 +184,30 @@ public class ConnectorService extends Service {
         Intent i = new Intent(this, MainActivity.class).putExtra(extra, value);
         return PendingIntent.getActivity(this, (extra + value).hashCode(), i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Takes a chat out of Gable because Meta's AI showed up, and says so. */
+    void blockForAi(String key) {
+        store.blockForAi(key);
+        dismiss(key);
+        Store.Chat chat = store.chat(key);
+        String who = chat == null || chat.title.isEmpty() ? "a chat" : chat.title;
+        remind(key.hashCode(), "Gable blocked a chat: Meta AI", "Meta AI or Muse showed up in " + who
+                + ". Gable no longer takes its messages. WhatsApp still has them.", "settings");
+    }
+
+    /** Names the person, so you can decide what to do about them. */
+    void aiUser(String chatKey, String who, String name, String phone, long date) {
+        if (!store.addAiUser(who, chatKey, name, phone, date)) return;
+        remind(("ai " + who + chatKey).hashCode(), name + " used Meta AI", aiPlace(chatKey, name)
+                + ". Open Gable's Settings for their number.", "settings");
+    }
+
+    /** Where it happened: in your own chat with them, or in a group. */
+    String aiPlace(String chatKey, String name) {
+        Store.Chat chat = store.chat(chatKey);
+        if (chat == null || !chat.group) return "In your chat with them";
+        return "In the group " + (chat.title.isEmpty() ? "(no name)" : chat.title);
     }
 
     void incoming(String key, String text, long sentAt) {

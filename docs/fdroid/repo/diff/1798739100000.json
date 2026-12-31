@@ -1,13 +1,63 @@
 {
   "repo": {
-    "timestamp": 1798739663000
+    "timestamp": 1798741068000
   },
   "packages": {
     "io.github.quietmaple4827.gable": {
       "metadata": {
-        "lastUpdated": 1798739663000
+        "lastUpdated": 1798741068000
       },
       "versions": {
+        "c435ad81c75e51894ed3ffafc2cc4bc19118bba06404069d1f94ee80462f1ff0": {
+          "added": 1798741068000,
+          "file": {
+            "name": "/io.github.quietmaple4827.gable_7.apk",
+            "sha256": "c435ad81c75e51894ed3ffafc2cc4bc19118bba06404069d1f94ee80462f1ff0",
+            "size": 34670138
+          },
+          "manifest": {
+            "nativecode": [
+              "arm64-v8a"
+            ],
+            "versionName": "1.5",
+            "versionCode": 7,
+            "usesSdk": {
+              "minSdkVersion": 34,
+              "targetSdkVersion": 37
+            },
+            "signer": {
+              "sha256": [
+                "bf768b88d4e65bb58e9b6f5c9f3baa2d8872065b34230cff733b480d94f1c4ac"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.WAKE_LOCK"
+              },
+              {
+                "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"
+              },
+              {
+                "name": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+              },
+              {
+                "name": "android.permission.RECEIVE_BOOT_COMPLETED"
+              }
+            ]
+          }
+        },
         "3f011f1e6ba5023386103639994c36f96a36fa6c9f5a98940b98aa4c0f2fc367": {
           "added": 1798739663000,
           "file": {

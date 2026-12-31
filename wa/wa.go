@@ -70,6 +70,7 @@ func Start(dir string, l Listener) error {
 		return err
 	}
 	stopFile = filepath.Join(dir, "stopped")
+	aiFile = filepath.Join(dir, "ai.json")
 	store.DeviceProps.Os = proto.String("Gable Chat")
 	store.DeviceProps.PlatformType = waCompanionReg.DeviceProps_CHROME.Enum()
 	var err error
@@ -249,6 +250,25 @@ func handleMessage(c *whatsmeow.Client, evt *events.Message, live bool) {
 	if info.Chat.Server == types.BroadcastServer || info.Chat.Server == types.NewsletterServer {
 		return
 	}
+	// Before anything is held, stored or downloaded.
+	from := info.SenderAlt
+	if info.IsFromMe {
+		from = info.RecipientAlt
+	}
+	if info.IsGroup {
+		from = types.JID{}
+	}
+	where := canonical(c, info.Chat, from).String()
+	if aiIn(evt) {
+		blockForAI(where, info.Timestamp.Unix())
+	}
+	// Named even once the chat is blocked, so a second person in a group is reported too.
+	if who, ok := personUsedAI(evt); ok {
+		reportAIUser(c, who, info.SenderAlt, info.PushName, where, info.Timestamp.Unix())
+	}
+	if aiBlocked(where) {
+		return
+	}
 	if live && hold(c, evt) {
 		return
 	}
@@ -273,6 +293,10 @@ func handleMessage(c *whatsmeow.Client, evt *events.Message, live bool) {
 		return
 	}
 	text := textOf(evt.Message)
+	if evt.IsBotForwarded {
+		text = "[Meta AI content, not shown]"
+		evt.Message = &waE2E.Message{Conversation: proto.String(text)}
+	}
 	if text == "" || evt.Message.GetConditionalRevealMessage() != nil {
 		return
 	}
@@ -333,8 +357,18 @@ func loadGroups(c *whatsmeow.Client) {
 	}
 	for _, g := range groups {
 		if !g.IsParent {
+			if aiBlocked(g.JID.String()) {
+				continue
+			}
+			members := make([]types.JID, 0, len(g.Participants))
+			for _, p := range g.Participants {
+				members = append(members, p.JID)
+			}
 			emit(m{"t": "chat", "id": g.JID.String(), "name": g.Name, "group": true,
 				"expiry": g.DisappearingTimer, "muted": muted(c, g.JID)})
+			if botAmong(members) {
+				blockForAI(g.JID.String(), 0)
+			}
 		}
 	}
 }
@@ -392,6 +426,17 @@ func handle(raw any) {
 		// The phone's archive and mute settings have just arrived.
 		emit(m{"t": "synced"})
 	case *events.GroupInfo:
+		if botAmong(evt.Join) {
+			blockForAI(evt.JID.String(), time.Now().Unix())
+			if evt.Sender != nil && !evt.Sender.IsBot() && c.Store.ID != nil &&
+				evt.Sender.User != c.Store.ID.User && evt.Sender.User != c.Store.GetLID().User {
+				alt := types.JID{}
+				if evt.SenderPN != nil {
+					alt = *evt.SenderPN
+				}
+				reportAIUser(c, *evt.Sender, alt, "", evt.JID.String(), time.Now().Unix())
+			}
+		}
 		if evt.Name != nil {
 			emit(m{"t": "chat", "id": evt.JID.String(), "name": evt.Name.Name, "group": true})
 		}

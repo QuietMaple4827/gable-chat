@@ -40,6 +40,8 @@ final class WhatsAppConnector implements Connector {
 
     void resume() { Wa.resume(); }
 
+    void allowAi(String chatId) { Wa.allowAI(chatId); }
+
     boolean linked() { return !state.equals("unlinked") && !state.equals("loggedout"); }
     public boolean ready() { return state.equals("connected"); }
 
@@ -137,6 +139,13 @@ final class WhatsAppConnector implements Connector {
                     store.set(key, "archived", Wa.archived(o.getString("id")) ? 1 : 0);
                     break;
                 }
+                case "aiuser":
+                    service.aiUser(store.ensure(tag(), o.getString("id")), o.getString("who"),
+                            o.getString("name"), o.getString("phone"), o.getLong("ts"));
+                    break;
+                case "ai":
+                    service.blockForAi(store.ensure(tag(), o.getString("id")));
+                    break;
                 case "msg":
                     onMessage(o);
                     break;

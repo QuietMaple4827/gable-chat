@@ -202,7 +202,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     private void open(String key) {
         Store.Chat chat = service.store.chat(key);
-        if (chat == null) {
+        if (chat == null || service.store.hiddenForAi(key)) {
             go("chats");
             return;
         }
@@ -1206,6 +1206,41 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         body.addView(look.button("Open WhatsApp", false, this::openWhatsApp), gap(wide(), 0, 8));
         if (service.whatsapp.linked()) {
             body.addView(look.button("Unlink WhatsApp", false, this::confirmUnlink), gap(wide(), 0, 8));
+        }
+
+        List<Store.AiUser> users = service.store.aiUsers();
+        if (!users.isEmpty()) {
+            body.addView(look.label("People who used Meta AI", 18, look.text, true),
+                    gap(wide(), 0, 24));
+            body.addView(look.label("Tap someone to copy their number, then find them in your "
+                    + "contacts.", 14, look.muted, false));
+            for (Store.AiUser u : users) {
+                String number = u.phone.isEmpty() ? "" : "+" + u.phone;
+                body.addView(look.button(u.name + (number.isEmpty() || number.equals(u.name)
+                        ? "" : "\n" + number) + "\n" + service.aiPlace(u.chat, u.name) + " \u00b7 "
+                        + when(u.date), false, () -> {
+                            getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
+                                    android.content.ClipData.newPlainText("contact",
+                                            number.isEmpty() ? u.name : number));
+                            service.error("Copied");
+                        }), gap(wide(), 0, 8));
+            }
+        }
+
+        List<Store.Chat> hidden = service.store.aiHidden();
+        if (!hidden.isEmpty()) {
+            body.addView(look.label("Blocked because of Meta AI", 18, look.text, true),
+                    gap(wide(), 0, 24));
+            body.addView(look.label("Meta AI or Muse showed up in these, so Gable throws their "
+                    + "messages away. Tap one to let new messages in again.", 14, look.muted, false));
+            for (Store.Chat chat : hidden) {
+                body.addView(look.button(chat.title.isEmpty() ? "Chat without a name" : chat.title,
+                        false, () -> {
+                            service.whatsapp.allowAi(chat.id);
+                            service.store.showAfterAi(chat.key);
+                            go("chats");
+                        }), gap(wide(), 0, 8));
+            }
         }
 
         body.addView(look.label("Telegram", 18, look.text, true), gap(wide(), 0, 24));

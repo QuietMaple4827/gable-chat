@@ -29,7 +29,7 @@ final class Store extends SQLiteOpenHelper {
     }
 
     Store(Context context) {
-        super(context, "messages.db", null, 6);
+        super(context, "messages.db", null, 7);
     }
 
     @Override
@@ -42,6 +42,7 @@ final class Store extends SQLiteOpenHelper {
                 + " PRIMARY KEY(chat, mid))");
         db.execSQL("CREATE INDEX by_date ON messages(chat, date, seq)");
         createReactions(db);
+        addAiColumns(db);
     }
 
     @Override
@@ -51,12 +52,84 @@ final class Store extends SQLiteOpenHelper {
         if (from < 4) db.execSQL("ALTER TABLE messages ADD COLUMN video INTEGER DEFAULT 0");
         if (from < 5) createReactions(db);
         if (from < 6) db.execSQL("ALTER TABLE messages ADD COLUMN reply TEXT");
+        if (from < 7) addAiColumns(db);
     }
 
     private static void createReactions(SQLiteDatabase db) {
         // One row per person (WhatsApp) or per emoji with its count (Telegram).
         db.execSQL("CREATE TABLE reactions(chat TEXT, mid TEXT, who TEXT, emoji TEXT, n INTEGER,"
                 + " mine INTEGER, PRIMARY KEY(chat, mid, who))");
+    }
+
+    /** ai: blocked because Meta's AI showed up. The WhatsApp side keeps the list too. */
+    private static void addAiColumns(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE chats ADD COLUMN ai INTEGER DEFAULT 0");
+        db.execSQL("CREATE TABLE ai_users(who TEXT, chat TEXT, name TEXT, phone TEXT, date INTEGER,"
+                + " PRIMARY KEY(who, chat))");
+    }
+
+    /** Takes the chat out of the list and throws away what was stored of it. */
+    void blockForAi(String chat) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.execSQL("UPDATE chats SET ai=1, unread=0 WHERE key=?", new Object[]{chat});
+        db.delete("messages", "chat=?", new String[]{chat});
+        tidy();
+    }
+
+    /** Someone who called Meta's AI into a chat you are in. */
+    static final class AiUser {
+        String chat, name, phone;
+        long date;
+    }
+
+    /** Records a use. True if this person hasn't been reported for this chat before. */
+    boolean addAiUser(String who, String chat, String name, String phone, long date) {
+        SQLiteDatabase db = getWritableDatabase();
+        boolean known;
+        try (Cursor c = db.rawQuery("SELECT 1 FROM ai_users WHERE who=? AND chat=?",
+                new String[]{who, chat})) {
+            known = c.moveToFirst();
+        }
+        db.execSQL("INSERT OR REPLACE INTO ai_users(who, chat, name, phone, date) VALUES(?,?,?,?,"
+                + "MAX(?, IFNULL((SELECT date FROM ai_users WHERE who=? AND chat=?), 0)))",
+                new Object[]{who, chat, name, phone, date, who, chat});
+        return !known;
+    }
+
+    List<AiUser> aiUsers() {
+        List<AiUser> list = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT chat, name, phone, date FROM ai_users ORDER BY date DESC", null)) {
+            while (c.moveToNext()) {
+                AiUser u = new AiUser();
+                u.chat = c.getString(0);
+                u.name = c.getString(1);
+                u.phone = c.getString(2);
+                u.date = c.getLong(3);
+                list.add(u);
+            }
+        }
+        return list;
+    }
+
+    boolean hiddenForAi(String chat) {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT 1 FROM chats WHERE key=? AND ai=1", new String[]{chat})) {
+            return c.moveToFirst();
+        }
+    }
+
+    void showAfterAi(String chat) {
+        getWritableDatabase().execSQL("UPDATE chats SET ai=0 WHERE key=?", new Object[]{chat});
+    }
+
+    List<Chat> aiHidden() {
+        List<Chat> list = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                CHATS + " WHERE c.ai=1 ORDER BY c.title", null)) {
+            while (c.moveToNext()) list.add(read(c));
+        }
+        return list;
     }
 
     /** Sets one person's reaction; an empty emoji takes it off. */
@@ -183,6 +256,7 @@ final class Store extends SQLiteOpenHelper {
         SQLiteDatabase db = getWritableDatabase();
         db.delete("messages", "chat IN (SELECT key FROM chats WHERE service=?)", new String[]{service});
         db.delete("chats", "service=?", new String[]{service});
+        if (service.equals("WA")) db.delete("ai_users", null, null);
         tidy();
     }
 
@@ -223,7 +297,7 @@ final class Store extends SQLiteOpenHelper {
     List<Chat> chats() {
         List<Chat> list = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(
-                CHATS + " WHERE c.title<>'' AND (m.date IS NOT NULL OR (c.is_group=1 AND c.cleared=0))"
+                CHATS + " WHERE c.ai=0 AND c.title<>'' AND (m.date IS NOT NULL OR (c.is_group=1 AND c.cleared=0))"
                         + " ORDER BY m.date DESC, c.title", null)) {
             while (c.moveToNext()) list.add(read(c));
         }
