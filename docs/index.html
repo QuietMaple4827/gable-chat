@@ -30,23 +30,31 @@ details h3 { font-size:1rem; margin:1rem 0 0; }
 .shots { margin-top:1.75rem; }
 .shots picture { flex:none; }
 .shots + p { text-align:center; margin-top:0; }
-@media (min-width: 52rem) {
-  main { max-width:56rem; padding-top:3.5rem; }
-  .hero { text-align:center; max-width:40rem; margin:0 auto; }
-  h1 { font-size:3rem; }
-  .get { display:inline-block; padding:.8rem 1.6rem; margin:1rem .3rem 0; }
-  .shots { justify-content:center; gap:1.5rem; overflow:visible; margin-top:2.5rem; }
-  .shots img { width:16rem; }
-  .tabs { justify-content:center; margin-top:2.5rem; }
-  .tabs a { flex:0 0 9rem; }
-  .panel { max-width:40rem; margin:0 auto; }
+figure { margin:0; min-width:0; }
+.panel h2 { break-after:avoid; }
+@media (min-width: 70rem) {
+  main { max-width:82rem; padding:3rem 2.5rem 4rem; }
+  .top { display:grid; grid-template-columns:minmax(0,26rem) minmax(0,1fr); gap:3.5rem; align-items:center; }
+  h1 { font-size:3.2rem; }
+  .get { display:inline-block; padding:.8rem 1.5rem; margin:1rem .5rem 0 0; }
+  .shots { gap:1rem; overflow:visible; margin-top:0; padding:0; align-items:flex-start; }
+  .shots picture { flex:1; }
+  .shots img { width:100%; }
+  .shots picture:nth-child(2) { margin-top:2rem; }
+  .shots picture:nth-child(3) { margin-top:4rem; }
+  .tabs { justify-content:center; margin-top:3rem; }
+  .tabs a { flex:0 0 10rem; }
+  .panel { columns:2; column-gap:4rem; margin-top:1rem; }
+  .panel li { break-inside:avoid; }
+  .panel h2 { margin-top:1.25rem; }
+  .panel h2 ~ h2 { break-before:column; }
 }
 </style>
 </head>
 <body>
 <main>
+<div class="top">
 <header class="hero">
-<div class="intro">
 <img src="icon.svg" alt="">
 <h1>Gable Chat</h1>
 <p>Your WhatsApp and Telegram chats in one list. Everything stays on your phone.</p>
@@ -55,14 +63,16 @@ details h3 { font-size:1rem; margin:1rem 0 0; }
 <p><small>F-Droid brings you updates. The APK doesn't update itself: for a new version, come back here and download it again.</small></p>
 <p><small>Android 14 or newer.</small></p>
 <p class="note"><strong>Before you start:</strong> this is not an official app. WhatsApp can ban a phone number for using it, possibly for good.</p>
-</div>
 </header>
+<figure>
 <div class="shots">
 <picture><source srcset="shots/list-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/list-light.png" alt="The chat list"></picture>
 <picture><source srcset="shots/chat-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/chat-light.png" alt="A chat with a reply and reactions"></picture>
 <picture><source srcset="shots/menu-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/menu-light.png" alt="The press-and-hold menu"></picture>
 </div>
 <p><small>Real screens with made-up chats.</small></p>
+</figure>
+</div>
 <nav class="tabs" role="tablist" aria-label="About Gable Chat"><a role="tab" id="tab-install" aria-controls="install" href="#install">Install</a><a role="tab" id="tab-guide" aria-controls="guide" href="#guide">Guide</a><a role="tab" id="tab-risk" aria-controls="risk" href="#risk">Risk</a></nav>
 <section class="panel" role="tabpanel" id="install" aria-labelledby="tab-install">
 <h2>With F-Droid (updates itself)</h2>
