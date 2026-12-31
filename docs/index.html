@@ -44,10 +44,11 @@ figure { margin:0; min-width:0; }
   .shots picture:nth-child(3) { margin-top:4rem; }
   .tabs { justify-content:center; margin-top:3rem; }
   .tabs a { flex:0 0 10rem; }
-  .panel { columns:2; column-gap:4rem; margin-top:1rem; }
-  .panel li { break-inside:avoid; }
-  .panel h2 { margin-top:1.25rem; }
-  .panel h2 ~ h2 { break-before:column; }
+  .panel { display:grid; grid-template-columns:repeat(auto-fit,minmax(20rem,1fr)); column-gap:3.5rem; align-items:start; margin-top:1rem; }
+  .panel[hidden] { display:none; }
+  .panel h2, .panel h3 { margin-top:1.25rem; font-size:1.15rem; }
+  .panel ul, .panel ol { padding-left:1.25rem; }
+  .foot { display:flex; justify-content:center; gap:2rem; margin-top:3rem; border-top:1px solid var(--muted); }
 }
 </style>
 </head>
@@ -73,6 +74,7 @@ figure { margin:0; min-width:0; }
 </div>
 <nav class="tabs" role="tablist" aria-label="About Gable Chat"><a role="tab" id="tab-install" aria-controls="install" href="#install">Install</a><a role="tab" id="tab-guide" aria-controls="guide" href="#guide">Guide</a><a role="tab" id="tab-risk" aria-controls="risk" href="#risk">Risk</a></nav>
 <section class="panel" role="tabpanel" id="install" aria-labelledby="tab-install">
+<div>
 <h2>With F-Droid (updates itself)</h2>
 <ol>
 <li>Install F-Droid from <a href="https://f-droid.org">f-droid.org</a> if you don't have it.</li>
@@ -82,14 +84,18 @@ figure { margin:0; min-width:0; }
 <p>If the link doesn't open F-Droid: in F-Droid go to Settings, Repositories, add a new one, and paste this address:</p>
 <p style="word-break:break-all;user-select:all">https://quietmaple4827.github.io/gable-chat/fdroid/repo?fingerprint=F60C602918AF9E9AA61CA3073C6FA815722CAEA9B89A2FB543FA63F342986270</p>
 <p>Already installed it from the download button? F-Droid will update that copy; you don't need to reinstall.</p>
+</div>
+<div>
 <h2>Or install the APK</h2>
 <ol>
 <li>Tap <em>Download APK</em> on your phone, then open the file.</li>
 <li>If Android asks, allow your browser to install apps.</li>
 <li>Open Gable Chat and allow notifications.</li>
 </ol>
+</div>
 </section>
 <section class="panel" role="tabpanel" id="guide" aria-labelledby="tab-guide">
+<div>
 <h2>Set up</h2>
 <ol>
 <li>Create your own Telegram API ID and hash (free, once):
@@ -103,14 +109,18 @@ figure { margin:0; min-width:0; }
 <li>WhatsApp: enter your number, then type the pairing code into WhatsApp under <em>Linked devices &rarr; Link with phone number instead</em>.</li>
 <li>Tap <em>Allow running in background</em>.</li>
 </ol>
+</div>
+<div>
 <h2>Keep it working</h2>
 <ul>
 <li>Open WhatsApp at least every 14 days.</li>
 <li>Keep the official apps for calls.</li>
 <li>Received photos and videos are in <em>Pictures/OneBox</em>.</li>
 </ul>
+</div>
 </section>
 <section class="panel" role="tabpanel" id="risk" aria-labelledby="tab-risk">
+<div>
 <h3>What it does</h3>
 <ul>
 <li>Shows your WhatsApp and Telegram chats in one list.</li>
@@ -119,6 +129,8 @@ figure { margin:0; min-width:0; }
 <li>Keeps your messages in the app's private storage, left out of Android backups. Received photos and videos are saved to your gallery.</li>
 <li>Sends only what you send. No bulk or automatic messages.</li>
 </ul>
+</div>
+<div>
 <h3>The WhatsApp risk</h3>
 <ul>
 <li><strong>WhatsApp's terms don't allow unofficial apps like this.</strong> It can warn, restrict or ban your number, temporarily or permanently. A ban can cost you your chats and groups, and an appeal may not work.</li>
@@ -127,14 +139,19 @@ figure { margin:0; min-width:0; }
 <li>To keep the risk down: don't message strangers or send the same message to many people. If Gable says WhatsApp refused the connection, check official WhatsApp before trying again.</li>
 <li>If losing your number's WhatsApp account would be serious, don't link it.</li>
 </ul>
+</div>
+<div>
 <h3>Also worth knowing</h3>
 <ul>
 <li>Telegram allows other apps, as long as you use your own API ID and follow its rules.</li>
 <li>This is a small personal project with no independent security review. The <a href="https://github.com/QuietMaple4827/gable-chat">source code</a> is public, so anyone can check it.</li>
 </ul>
+</div>
 </section>
+<footer class="foot">
 <p><small>Contact: <a href="mailto:gablechat@fastmail.com">gablechat@fastmail.com</a></small></p>
 <p><small><a href="https://github.com/QuietMaple4827/gable-chat">Source code</a> (GPL-3.0)</small></p>
+</footer>
 </main>
 <script>
 // One panel at a time. Without scripts, everything simply shows.
