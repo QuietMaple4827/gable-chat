@@ -21,6 +21,8 @@ small { color:var(--muted); }
 details { background:var(--soft); border-radius:.8rem; padding:.9rem 1rem; margin-top:1rem; }
 summary { cursor:pointer; font-weight:600; }
 details h3 { font-size:1rem; margin:1rem 0 0; }
+.shots { display:flex; gap:.75rem; overflow-x:auto; scroll-snap-type:x mandatory; padding-bottom:.5rem; }
+.shots img { width:13rem; max-width:none; height:auto; border-radius:.8rem; border:1px solid var(--muted); scroll-snap-align:start; margin:0; }
 </style>
 </head>
 <body>
@@ -57,6 +59,16 @@ details h3 { font-size:1rem; margin:1rem 0 0; }
 <li>This is a small personal project with no independent security review. The <a href="https://github.com/QuietMaple4827/gable-chat">source code</a> is public, so anyone can check it.</li>
 </ul>
 </details>
+<h2>What it looks like</h2>
+<div class="shots">
+<img src="shots/list-light.png" alt="Chat list, light" loading="lazy">
+<img src="shots/chat-light.png" alt="A chat with a reply and reactions, light" loading="lazy">
+<img src="shots/menu-light.png" alt="Reaction and reply menu, light" loading="lazy">
+<img src="shots/list-dark.png" alt="Chat list, dark" loading="lazy">
+<img src="shots/chat-dark.png" alt="A chat, dark" loading="lazy">
+<img src="shots/menu-dark.png" alt="Reaction and reply menu, dark" loading="lazy">
+</div>
+<p><small>Real screens with made-up chats. Swipe sideways to see more.</small></p>
 <h2>Install</h2>
 <ol>
 <li>Tap <em>Download APK</em> on your phone, then open the file.</li>
