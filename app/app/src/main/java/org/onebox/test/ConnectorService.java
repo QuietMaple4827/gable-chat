@@ -255,12 +255,22 @@ public class ConnectorService extends Service {
         remind("WhatsApp was unlinked", "Tap to link it again.", "settings");
     }
 
+    void whatsAppStopped(String why) {
+        remind(4, "Gable stopped WhatsApp", "Check official WhatsApp, then open Gable to try again. ("
+                + why + ")", "settings");
+    }
+
     private void remind(String title, String text, String action) {
-        getSystemService(NotificationManager.class).notify(3,
+        remind(3, title, text, action);
+    }
+
+    private void remind(int id, String title, String text, String action) {
+        getSystemService(NotificationManager.class).notify(id,
                 new Notification.Builder(this, "reminders")
                         .setSmallIcon(R.drawable.ic_bubble)
                         .setContentTitle(title)
                         .setContentText(text)
+                        .setStyle(new Notification.BigTextStyle().bigText(text))
                         .setContentIntent(openApp(action, "1"))
                         .setAutoCancel(true)
                         .build());

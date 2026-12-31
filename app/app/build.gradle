@@ -8,8 +8,8 @@ android {
         applicationId "io.github.quietmaple4827.gable"
         minSdk 34
         targetSdk 37
-        versionCode 3
-        versionName "1.1"
+        versionCode 4
+        versionName "1.2"
     }
     // Not debuggable, so a computer on USB can't read the app's files. Signed with the
     // same key as before, so it installs over the old build and keeps the logins.

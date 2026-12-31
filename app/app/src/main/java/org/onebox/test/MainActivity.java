@@ -1048,6 +1048,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             body.addView(look.button("Get pairing code", true,
                     () -> service.whatsapp.pair(phone.getText().toString())), gap(wide(), 0, 8));
         }
+        if (service.whatsapp.state.equals("stopped")) {
+            body.addView(look.button("Try WhatsApp again", true, this::confirmResume), gap(wide(), 0, 8));
+        }
         body.addView(look.button("Open WhatsApp", false, this::openWhatsApp), gap(wide(), 0, 8));
         if (service.whatsapp.linked()) {
             body.addView(look.button("Unlink WhatsApp", false, this::confirmUnlink), gap(wide(), 0, 8));
@@ -1131,6 +1134,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     private void fillSettings() {
         waStatus.setText("Status: " + service.whatsapp.state
+                + (service.whatsapp.stopReason.isEmpty() ? "" : "\n" + service.whatsapp.stopReason)
                 + (service.whatsapp.code.isEmpty() ? "" : "\n\nYour code: " + service.whatsapp.code));
         TelegramConnector t = service.telegram;
         String status = t != null && t.ready() ? "Status: connected" : "Status: not connected";
@@ -1141,6 +1145,19 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                     ? "that password is wrong" : t.loginError);
         }
         tgStatus.setText(status);
+    }
+
+    private void confirmResume() {
+        new AlertDialog.Builder(this)
+                .setTitle("Try WhatsApp again?")
+                .setMessage("First open official WhatsApp and check for any warning about your "
+                        + "account. If there is one, don't reconnect.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Try again", (d, w) -> {
+                    service.whatsapp.resume();
+                    go("chats");
+                })
+                .show();
     }
 
     private void confirmUnlink() {

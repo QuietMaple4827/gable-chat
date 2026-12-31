@@ -35,6 +35,11 @@ final class WhatsAppConnector implements Connector {
 
     public String tag() { return "WA"; }
     public String name() { return "WhatsApp"; }
+    /** Why WhatsApp is stopped, or "". */
+    String stopReason = "";
+
+    void resume() { Wa.resume(); }
+
     boolean linked() { return !state.equals("unlinked") && !state.equals("loggedout"); }
     public boolean ready() { return state.equals("connected"); }
 
@@ -103,7 +108,8 @@ final class WhatsAppConnector implements Connector {
                     if (detail.equals("linked")) service.whatsAppOpened();
                     service.log("WA " + state + (detail.isEmpty() ? "" : ": " + detail));
                     if (state.equals("connected")) syncArchived();
-                    if (state.equals("banned")) service.error("WhatsApp banned " + detail);
+                    stopReason = state.equals("stopped") ? detail : "";
+                    if (state.equals("stopped")) service.whatsAppStopped(detail);
                     if (state.equals("loggedout")) service.relinkNeeded();
                     break;
                 }

@@ -1,0 +1,64 @@
+{
+  "repo": {
+    "timestamp": 1798738896000
+  },
+  "packages": {
+    "io.github.quietmaple4827.gable": {
+      "metadata": {
+        "lastUpdated": 1798738896000
+      },
+      "versions": {
+        "eaa6ea5849100ec6ffd8a1a8f70c84ab5447ff5ab6933a41366e821379e8bb33": {
+          "added": 1798738896000,
+          "file": {
+            "name": "/io.github.quietmaple4827.gable_4.apk",
+            "sha256": "eaa6ea5849100ec6ffd8a1a8f70c84ab5447ff5ab6933a41366e821379e8bb33",
+            "size": 34637370
+          },
+          "manifest": {
+            "nativecode": [
+              "arm64-v8a"
+            ],
+            "versionName": "1.2",
+            "versionCode": 4,
+            "usesSdk": {
+              "minSdkVersion": 34,
+              "targetSdkVersion": 37
+            },
+            "signer": {
+              "sha256": [
+                "bf768b88d4e65bb58e9b6f5c9f3baa2d8872065b34230cff733b480d94f1c4ac"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.WAKE_LOCK"
+              },
+              {
+                "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"
+              },
+              {
+                "name": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+              },
+              {
+                "name": "android.permission.RECEIVE_BOOT_COMPLETED"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

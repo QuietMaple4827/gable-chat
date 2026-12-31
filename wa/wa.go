@@ -69,6 +69,7 @@ func Start(dir string, l Listener) error {
 	if err := os.MkdirAll(heldDir, 0o700); err != nil {
 		return err
 	}
+	stopFile = filepath.Join(dir, "stopped")
 	store.DeviceProps.Os = proto.String("Gable Chat")
 	store.DeviceProps.PlatformType = waCompanionReg.DeviceProps_CHROME.Enum()
 	var err error
@@ -89,7 +90,12 @@ func newClient() error {
 	client.InitialAutoReconnect = true
 	client.AddEventHandler(handle)
 	if client.Store.ID == nil {
+		clearStop()
 		state("unlinked", "")
+		return nil
+	}
+	if why := stopReason(); why != "" {
+		state("stopped", why)
 		return nil
 	}
 	state("connecting", "")
@@ -145,7 +151,7 @@ func SetNetwork(kind string) {
 	mu.Lock()
 	c := client
 	mu.Unlock()
-	if c == nil || c.Store.ID == nil || kind == "networkTypeNone" {
+	if c == nil || c.Store.ID == nil || kind == "networkTypeNone" || stopReason() != "" {
 		return
 	}
 	go func() {
@@ -346,17 +352,27 @@ func handle(raw any) {
 		state("connected", "")
 		go loadGroups(c)
 	case *events.Disconnected:
-		state("disconnected", "")
+		if stopReason() == "" {
+			state("disconnected", "")
+		}
 	case *events.KeepAliveTimeout:
-		state("disconnected", "not responding")
+		if stopReason() == "" {
+			state("disconnected", "not responding")
+		}
 	case *events.KeepAliveRestored:
 		state("connected", "")
 	case *events.TemporaryBan:
-		state("banned", evt.String())
+		stop(c, "temporary ban: "+evt.String())
 	case *events.ConnectFailure:
-		state("disconnected", "refused: "+evt.Reason.String())
+		stop(c, "refused: "+evt.Reason.String())
+	case *events.ClientOutdated:
+		stop(c, "this version of Gable is too old for WhatsApp")
 	case *events.StreamReplaced:
-		state("disconnected", "connection replaced")
+		stop(c, "connection replaced by another client")
+	case *events.StreamError:
+		if evt.Code == "429" {
+			stop(c, "too many requests")
+		}
 	case *events.LoggedOut:
 		state("loggedout", evt.Reason.String())
 		go func() {
