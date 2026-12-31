@@ -298,10 +298,15 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         return list;
     }
 
+    private void ruled(ListView list) {
+        list.setDivider(new android.graphics.drawable.ColorDrawable(look.line));
+        list.setDividerHeight(look.dp(1));
+    }
+
     private LinearLayout header(String title, int sp, boolean back) {
         LinearLayout h = row(8, 8);
         if (back) h.addView(iconButton("\u2039", "Back", 32, () -> this.back.onBackInvoked()));
-        TextView t = look.label(title, sp, look.text, true);
+        TextView t = look.serif(title, sp + 4, look.text);
         t.setPadding(look.dp(back ? 4 : 12), 0, 0, 0);
         h.addView(t, grow());
         return h;
@@ -336,7 +341,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private void buildChats() {
         search = "";
         LinearLayout screen = column();
-        LinearLayout head = header("Gable Chat", 24, false);
+        LinearLayout head = header("Gable", 26, false);
         EditText find = look.field("Search chats", plainText());
         find.setVisibility(View.GONE);
         head.addView(iconButton("\u2315", "Search", 28, () -> {
@@ -352,7 +357,11 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         banner = column();
         screen.addView(banner);
         chatRows = new Rows<>(this::chatRow);
+        View rule = new View(this);
+        rule.setBackgroundColor(look.edge);
+        screen.addView(rule, new LinearLayout.LayoutParams(-1, look.dp(2)));
         ListView list = listView(chatRows);
+        ruled(list);
         list.setOnItemClickListener((p, v, i, id) -> open(chatRows.getItem(i).key));
         list.setOnItemLongClickListener((p, v, i, id) -> {
             confirmDelete(chatRows.getItem(i));
@@ -365,7 +374,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         TextView add = look.label("+", 30, look.on, false);
         add.setGravity(Gravity.CENTER);
         add.setContentDescription("New chat");
-        add.setBackground(look.shape(look.accent, 20));
+        add.setBackground(look.box(look.accent, 0, 30, 30, 8, 8));
         add.setOnClickListener(v -> {
             service.requestContacts();
             go("new");
@@ -455,7 +464,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         r.addView(markedAvatar(c));
         LinearLayout middle = column();
         LinearLayout top = row(0, 0);
-        TextView name = look.label(c.title, 16, look.text, true);
+        TextView name = look.serif(c.title, 17, look.text);
         name.setSingleLine();
         name.setEllipsize(TextUtils.TruncateAt.END);
         top.addView(name);
@@ -565,9 +574,13 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         LinearLayout screen = column();
         LinearLayout head = header("", 1, true);
         head.removeViewAt(1);
-        head.addView(look.avatar(chat.title, 44));
+        // Inside a chat the stamp takes your bubble's color.
+        TextView stamp = look.avatar(chat.title, 44);
+        stamp.setBackground(look.box(look.accent, 0, 22, 22, 4, 4));
+        stamp.setTextColor(look.on);
+        head.addView(stamp);
         LinearLayout who = column();
-        TextView name = look.label(chat.title, 17, look.text, true);
+        TextView name = look.serif(chat.title, 18, look.text);
         name.setSingleLine();
         name.setEllipsize(TextUtils.TruncateAt.END);
         who.addView(name);
@@ -639,7 +652,8 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         line.setGravity(m.out ? Gravity.END : Gravity.START);
         LinearLayout b = column();
         b.setPadding(look.dp(14), look.dp(9), look.dp(14), look.dp(7));
-        b.setBackground(look.shape(m.out ? look.accent : look.soft, 18));
+        b.setBackground(m.out ? look.box(look.accent, 0, 14, 3, 14, 14)
+                : look.box(look.card, look.edge, 3, 14, 14, 14));
         int ink = m.out ? look.on : look.text;
         int width = look.dp(260);
         if (group && !m.out && m.sender != null && !m.sender.isEmpty()) {
@@ -664,14 +678,106 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         }
         if (m.text != null && !m.text.isEmpty()) {
             TextView t = look.label(m.text, 15, ink, false);
-            t.setTextIsSelectable(true);
             t.setMaxWidth(width);
             b.addView(t, natural());
         }
+        if (!m.reactions.isEmpty()) {
+            TextView r = look.label(m.reactions, 14, look.text, false);
+            r.setBackground(look.box(look.bg, look.edge, 12, 12, 12, 12));
+            r.setPadding(look.dp(8), look.dp(2), look.dp(8), look.dp(2));
+            LinearLayout.LayoutParams p = natural();
+            p.topMargin = look.dp(4);
+            b.addView(r, p);
+        }
         TextView time = look.label(when(m.date), 11, ink, false);
         b.addView(time, gravityEnd());
+        // A long press anywhere on the bubble offers reactions.
+        View.OnLongClickListener actions = v -> {
+            messageActions(m, false);
+            return true;
+        };
+        b.setOnLongClickListener(actions);
+        for (int i = 0; i < b.getChildCount(); i++) b.getChildAt(i).setOnLongClickListener(actions);
         line.addView(b, new LinearLayout.LayoutParams(-2, -2));
         return line;
+    }
+
+    /** Telegram only accepts its own set of reactions; the first eight are the quick ones. */
+    private static final String TG_EMOJI = "👍 👎 ❤ 🔥 🤣 😱 😢 🙏 🥰 👏 😁 🤔 🤯 🤬 🎉 🤩 🤮 💩 👌 🕊 🤡 "
+            + "🥱 🥴 😍 🐳 ❤‍🔥 🌚 🌭 💯 ⚡ 🍌 🏆 💔 🤨 😐 🍓 🍾 💋 🖕 😈 😴 😭 🤓 👻 👨‍💻 👀 🎃 🙈 😇 😨 "
+            + "🤝 ✍ 🤗 🫡 🎅 🎄 ☃ 💅 🤪 🗿 🆒 💘 🙉 🦄 😘 💊 🙊 😎 👾 🤷‍♂ 🤷 🤷‍♀ 😡";
+    /** WhatsApp accepts any emoji; the first eight are the quick ones. */
+    private static final String WA_EMOJI = "👍 ❤️ 😂 😮 😢 🙏 🔥 🎉 😀 😁 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 "
+            + "🤗 🤭 🤫 🤔 🤐 🤨 😐 😏 😒 🙄 😬 😴 🤒 🤢 🤮 🥵 🥶 🥴 🤯 🥳 😎 🤓 😕 😟 😳 🥺 😨 😰 😭 😱 "
+            + "😤 😡 🤬 😈 💀 💩 🤡 👻 👽 🤖 🙈 🙉 🙊 👎 👌 🤌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 👋 👏 🙌 "
+            + "🤝 💪 🫶 🫡 🤷 🤦 👀 🧠 💋 💔 💕 💖 💯 💥 💫 💦 💤 ✨ ⭐ 🌈 ☀️ 🌙 ❄️ 🌸 🌹 🐶 🐱 🦄 🍀 🍕 🍔 "
+            + "🍟 🌮 🍣 🍰 🎂 🍓 🍌 🍷 🍺 🥂 ☕ 🎈 🎁 🏆 ⚽ 🏀 🎵 📸 ✈️ 🚗 🏠 💰 ✅ ❌ ❓ ❗";
+
+    /** The quick choices, or with all set every emoji in a scrolling grid. */
+    private void messageActions(Store.Message m, boolean all) {
+        Store.Chat chat = service.store.chat(chatKey);
+        if (chat == null) return;
+        boolean telegram = chat.service.equals("TG");
+        String[] choices = (telegram ? TG_EMOJI : WA_EMOJI).split(" ");
+        if (!all) choices = java.util.Arrays.copyOf(choices, 8);
+        int across = all ? 6 : 4;
+        LinearLayout grid = column();
+        grid.setPadding(look.dp(12), look.dp(16), look.dp(12), 0);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(grid);
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setView(scroll)
+                .setNegativeButton("Cancel", null)
+                .setNeutralButton("Copy text", (d, w) -> getSystemService(
+                        android.content.ClipboardManager.class).setPrimaryClip(
+                        android.content.ClipData.newPlainText("message", m.text)));
+        if (!all) builder.setPositiveButton("More", (d, w) -> messageActions(m, true));
+        AlertDialog dialog = builder.create();
+        java.util.function.Consumer<String> pick = emoji -> {
+            dialog.dismiss();
+            Connector c = service.connector(chat.service);
+            if (c == null || !c.ready()) {
+                service.error("Not connected yet, so nothing was sent.");
+                return;
+            }
+            c.react(chat, m, emoji);
+        };
+        // WhatsApp takes anything, so the keyboard's emoji work too.
+        if (all && !telegram) {
+            EditText any = look.field("Or type any emoji", plainText());
+            any.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);
+            any.setOnEditorActionListener((v, action, event) -> {
+                String typed = any.getText().toString().trim();
+                // One emoji only: no words.
+                if (!typed.isEmpty() && typed.length() <= 16
+                        && typed.codePoints().noneMatch(Character::isLetter)) {
+                    pick.accept(typed);
+                }
+                return true;
+            });
+            grid.addView(any, wide());
+        }
+        LinearLayout line = null;
+        for (int i = 0; i < choices.length; i++) {
+            if (i % across == 0) {
+                line = row(0, 2);
+                grid.addView(line, wide());
+            }
+            String emoji = choices[i];
+            boolean mine = emoji.equals(m.myReaction);
+            TextView choice = look.label(emoji, all ? 24 : 28, look.text, false);
+            choice.setGravity(Gravity.CENTER);
+            choice.setMinHeight(look.dp(all ? 48 : 56));
+            if (mine) choice.setBackground(look.box(0, look.accent, 28, 28, 28, 28));
+            choice.setContentDescription(mine ? "Remove " + emoji : "React " + emoji);
+            choice.setOnClickListener(v -> pick.accept(mine ? "" : emoji));
+            line.addView(choice, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        // Keeps the last row's emoji the same width as the rest.
+        for (int i = choices.length; i % across != 0; i++) {
+            line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        }
+        dialog.show();
     }
 
     private static LinearLayout.LayoutParams natural() {
@@ -875,7 +981,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private View contactRow(Contact c) {
         LinearLayout r = row(20, 10);
         r.addView(look.avatar(c.name, 44));
-        r.addView(look.label(c.name, 16, look.text, true), gap(grow(), 12, 0));
+        r.addView(look.serif(c.name, 17, look.text), gap(grow(), 12, 0));
         return r;
     }
 

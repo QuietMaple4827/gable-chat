@@ -22,10 +22,12 @@ final class Store extends SQLiteOpenHelper {
         String mid, senderId, sender, text, photo;
         long date, order;
         boolean out, video;
+        /** What to show under the message, and the emoji you put there ("" if none). */
+        String reactions = "", myReaction = "";
     }
 
     Store(Context context) {
-        super(context, "messages.db", null, 4);
+        super(context, "messages.db", null, 5);
     }
 
     @Override
@@ -37,6 +39,7 @@ final class Store extends SQLiteOpenHelper {
                 + " sender_id TEXT, sender TEXT, text TEXT, photo TEXT, expires INTEGER DEFAULT 0, video INTEGER DEFAULT 0,"
                 + " PRIMARY KEY(chat, mid))");
         db.execSQL("CREATE INDEX by_date ON messages(chat, date, seq)");
+        createReactions(db);
     }
 
     @Override
@@ -44,6 +47,46 @@ final class Store extends SQLiteOpenHelper {
         if (from < 2) db.execSQL("ALTER TABLE chats ADD COLUMN cleared INTEGER DEFAULT 0");
         if (from < 3) db.execSQL("ALTER TABLE chats ADD COLUMN archived INTEGER DEFAULT 0");
         if (from < 4) db.execSQL("ALTER TABLE messages ADD COLUMN video INTEGER DEFAULT 0");
+        if (from < 5) createReactions(db);
+    }
+
+    private static void createReactions(SQLiteDatabase db) {
+        // One row per person (WhatsApp) or per emoji with its count (Telegram).
+        db.execSQL("CREATE TABLE reactions(chat TEXT, mid TEXT, who TEXT, emoji TEXT, n INTEGER,"
+                + " mine INTEGER, PRIMARY KEY(chat, mid, who))");
+    }
+
+    /** Sets one person's reaction; an empty emoji takes it off. */
+    void react(String chat, String mid, String who, String emoji, int n, boolean mine) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete("reactions", "chat=? AND mid=? AND who=?", new String[]{chat, mid, who});
+        if (emoji.isEmpty()) return;
+        db.execSQL("INSERT INTO reactions(chat, mid, who, emoji, n, mine) VALUES(?,?,?,?,?,?)",
+                new Object[]{chat, mid, who, emoji, n, mine ? 1 : 0});
+    }
+
+    void clearReactions(String chat, String mid) {
+        getWritableDatabase().delete("reactions", "chat=? AND mid=?", new String[]{chat, mid});
+    }
+
+    /** Drops reactions whose message has gone. */
+    private void tidy() {
+        getWritableDatabase().execSQL("DELETE FROM reactions WHERE NOT EXISTS (SELECT 1 FROM messages"
+                + " WHERE messages.chat=reactions.chat AND messages.mid=reactions.mid)");
+    }
+
+    private void addReactions(String chat, Message m) {
+        StringBuilder shown = new StringBuilder();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT emoji, SUM(n), MAX(mine) FROM reactions"
+                + " WHERE chat=? AND mid=? GROUP BY emoji ORDER BY SUM(n) DESC", new String[]{chat, m.mid})) {
+            while (c.moveToNext()) {
+                if (shown.length() > 0) shown.append("  ");
+                shown.append(c.getString(0));
+                if (c.getInt(1) > 1) shown.append(' ').append(c.getInt(1));
+                if (c.getInt(2) != 0) m.myReaction = c.getString(0);
+            }
+        }
+        m.reactions = shown.toString();
     }
 
     static String key(String service, String id) {
@@ -104,6 +147,7 @@ final class Store extends SQLiteOpenHelper {
 
     void delete(String chat, String mid) {
         getWritableDatabase().delete("messages", "chat=? AND mid=?", new String[]{chat, mid});
+        tidy();
     }
 
     private long cleared(String chat) {
@@ -120,18 +164,21 @@ final class Store extends SQLiteOpenHelper {
         SQLiteDatabase db = getWritableDatabase();
         db.delete("messages", "chat=?", new String[]{chat});
         db.execSQL("UPDATE chats SET cleared=?, unread=0 WHERE key=?", new Object[]{upTo, chat});
+        tidy();
     }
 
     void forget(String service) {
         SQLiteDatabase db = getWritableDatabase();
         db.delete("messages", "chat IN (SELECT key FROM chats WHERE service=?)", new String[]{service});
         db.delete("chats", "service=?", new String[]{service});
+        tidy();
     }
 
     /** Removes disappearing messages whose time is up. */
     void purge() {
         getWritableDatabase().delete("messages", "expires>0 AND expires<?",
                 new String[]{String.valueOf(System.currentTimeMillis() / 1000)});
+        tidy();
     }
 
     private static final String CHATS = "SELECT c.key, c.service, c.id, c.title, c.is_group, c.unread,"
@@ -194,6 +241,7 @@ final class Store extends SQLiteOpenHelper {
                 m.text = c.getString(6);
                 m.photo = c.getString(7);
                 m.video = c.getInt(8) != 0;
+                addReactions(chat, m);
                 list.add(m);
             }
         }

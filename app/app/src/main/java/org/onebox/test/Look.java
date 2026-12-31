@@ -10,11 +10,12 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** The "Harbor" colors and the few building blocks the screens are made of. */
+/** The "Paper" look: its colors and the few building blocks the screens are made of. */
 final class Look {
     final Context context;
     final boolean dark;
-    final int bg, card, text, muted, line, soft, accent, on, wa, tg;
+    final int bg, card, text, muted, line, soft, accent, on, wa, tg, edge;
+    private final int[] stamps;
     private final float density;
 
     Look(Context context) {
@@ -22,16 +23,19 @@ final class Look {
         density = context.getResources().getDisplayMetrics().density;
         dark = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
-        bg = dark ? 0xFF0F141C : 0xFFFFFFFF;
-        card = dark ? 0xFF1B222C : 0xFFFFFFFF;
-        text = dark ? 0xFFEEF1F5 : 0xFF17202B;
-        muted = dark ? 0xFFAAB3BF : 0xFF55606D;
-        line = dark ? 0xFF2C3440 : 0xFFE3E7EC;
-        soft = dark ? 0xFF1F2C45 : 0xFFE3ECFB;
-        accent = dark ? 0xFF8AB4FF : 0xFF1D5FD1;
-        on = dark ? 0xFF10151C : 0xFFFFFFFF;
-        wa = dark ? 0xFF6FDC9B : 0xFF12703C;
-        tg = dark ? 0xFF7FC4FF : 0xFF0B64A8;
+        bg = dark ? 0xFF1F1A16 : 0xFFF4ECDD;
+        card = dark ? 0xFF2C241E : 0xFFFFFAF0;
+        text = dark ? 0xFFEFE6D4 : 0xFF2B2420;
+        muted = dark ? 0xFFB5A692 : 0xFF6B5F54;
+        line = dark ? 0xFF46392E : 0xFFD9CCB4;
+        edge = dark ? 0xFF8B7A66 : 0xFF2B2420;
+        soft = card;
+        accent = dark ? 0xFFD9794E : 0xFFA84C25;
+        on = dark ? 0xFF1F1A16 : 0xFFFFF7EA;
+        wa = dark ? 0xFF8FCF9A : 0xFF3F7A4A;
+        tg = dark ? 0xFF8AB8E0 : 0xFF2F6690;
+        stamps = dark ? new int[]{0xFFD9794E, 0xFF8FAE8F, 0xFFDCB45C}
+                : new int[]{0xFFA84C25, 0xFF4F6B52, 0xFFC99A3B};
     }
 
     int dp(int v) {
@@ -43,6 +47,23 @@ final class Look {
         d.setColor(fill);
         d.setCornerRadius(dp(radiusDp));
         return d;
+    }
+
+    /** A box with its own radius for each corner, clockwise from top left, and an optional outline. */
+    GradientDrawable box(int fill, int outline, int topLeft, int topRight, int bottomRight, int bottomLeft) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(fill);
+        d.setCornerRadii(new float[]{dp(topLeft), dp(topLeft), dp(topRight), dp(topRight),
+                dp(bottomRight), dp(bottomRight), dp(bottomLeft), dp(bottomLeft)});
+        if (outline != 0) d.setStroke(dp(1), outline);
+        return d;
+    }
+
+    /** For names and titles. */
+    TextView serif(String s, int sp, int color) {
+        TextView t = label(s, sp, color, false);
+        t.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
+        return t;
     }
 
     TextView label(String s, int sp, int color, boolean bold) {
@@ -72,9 +93,11 @@ final class Look {
                 initials.appendCodePoint(Character.toUpperCase(word.codePointAt(0)));
             }
         }
-        TextView t = label(initials.toString(), 15, text, true);
+        TextView t = serif(initials.toString(), 15,
+                !dark && Math.floorMod(title.hashCode(), 3) == 2 ? text : on);
         t.setGravity(Gravity.CENTER);
-        t.setBackground(shape(soft, sizeDp / 2));
+        t.setBackground(box(stamps[Math.floorMod(title.hashCode(), 3)], 0,
+                sizeDp / 2, sizeDp / 2, 4, 4));
         t.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
         return t;
     }
@@ -85,7 +108,7 @@ final class Look {
         b.setAllCaps(false);
         b.setTextSize(15);
         b.setTextColor(primary ? on : text);
-        b.setBackground(shape(primary ? accent : soft, 24));
+        b.setBackground(primary ? shape(accent, 8) : box(card, edge, 8, 8, 8, 8));
         b.setStateListAnimator(null);
         b.setMinHeight(dp(48));
         b.setMinimumWidth(dp(48));
@@ -103,8 +126,8 @@ final class Look {
         e.setTextSize(16);
         e.setTextColor(text);
         e.setHintTextColor(muted);
-        GradientDrawable d = shape(card, 14);
-        d.setStroke(dp(1), line);
+        GradientDrawable d = shape(card, 6);
+        d.setStroke(dp(1), edge);
         e.setBackground(d);
         e.setPadding(dp(16), dp(12), dp(16), dp(12));
         e.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);

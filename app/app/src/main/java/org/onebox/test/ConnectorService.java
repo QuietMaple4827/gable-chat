@@ -196,7 +196,7 @@ public class ConnectorService extends Service {
         getSystemService(NotificationManager.class).notify(key, 2,
                 new Notification.Builder(this, "messages")
                         .setSmallIcon(R.drawable.ic_bubble)
-                        .setColor(0xFF1D5FD1)
+                        .setColor(0xFFA84C25)
                         .setContentTitle(chat.title)
                         .setContentText(text)
                         .setCategory(Notification.CATEGORY_MESSAGE)

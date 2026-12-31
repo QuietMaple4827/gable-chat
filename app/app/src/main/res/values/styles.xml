@@ -2,7 +2,10 @@
     <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
-        <item name="android:colorAccent">#1D5FD1</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/paper</item>
     </style>
-    <color name="harbor">#1D5FD1</color>
+    <color name="harbor">#A84C25</color>
+    <color name="accent">#A84C25</color>
+    <color name="paper">#F4ECDD</color>
 </resources>

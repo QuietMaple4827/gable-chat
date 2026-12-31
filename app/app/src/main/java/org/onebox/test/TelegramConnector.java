@@ -126,6 +126,32 @@ final class TelegramConnector implements Connector {
                 obj("inputMessageVideo", "video", video)));
     }
 
+    public void react(Store.Chat chat, Store.Message m, String emoji) {
+        long id = Long.parseLong(chat.id);
+        if (emoji.isEmpty()) {
+            send(obj("removeMessageReaction", "chat_id", id, "message_id", m.order,
+                    "reaction_type", obj("reactionTypeEmoji", "emoji", m.myReaction)));
+        } else {
+            send(obj("addMessageReaction", "chat_id", id, "message_id", m.order,
+                    "reaction_type", obj("reactionTypeEmoji", "emoji", emoji),
+                    "update_recent_reactions", true));
+        }
+    }
+
+    /** Telegram reports the whole set of reactions each time, so replace what is stored. */
+    private void reactions(String chat, String mid, JSONObject interaction) throws JSONException {
+        service.store.clearReactions(chat, mid);
+        JSONObject all = interaction == null ? null : interaction.optJSONObject("reactions");
+        JSONArray list = all == null ? null : all.optJSONArray("reactions");
+        for (int i = 0; list != null && i < list.length(); i++) {
+            JSONObject r = list.getJSONObject(i);
+            // Custom emoji can't be drawn here, so they show as a star.
+            String emoji = r.getJSONObject("type").optString("emoji", "\u2b50");
+            service.store.react(chat, mid, emoji, emoji, r.getInt("total_count"),
+                    r.optBoolean("is_chosen"));
+        }
+    }
+
     /** Fetches an older video the user tapped. */
     void downloadVideo(String chatId, String mid) {
         send(obj("getMessage", "chat_id", Long.parseLong(chatId), "message_id", Long.parseLong(mid),
@@ -230,6 +256,11 @@ final class TelegramConnector implements Connector {
                             .getString("@type").equals("chatListArchive")) return;
                     store.set(chatKey(o.getLong("chat_id")), "archived",
                             o.getString("@type").equals("updateChatAddedToList") ? 1 : 0);
+                    break;
+                case "updateMessageInteractionInfo":
+                    if (channels.contains(o.getLong("chat_id"))) return;
+                    reactions(chatKey(o.getLong("chat_id")), String.valueOf(o.getLong("message_id")),
+                            o.optJSONObject("interaction_info"));
                     break;
                 case "updateChatTitle":
                     if (!channels.contains(o.getLong("chat_id"))) {
@@ -442,6 +473,7 @@ final class TelegramConnector implements Connector {
         // "" marks a photo not downloaded yet; don't overwrite one we already have.
         if ("".equals(message.photo) && service.store.has(key, message.mid)) message.photo = null;
         service.store.put(key, message, 0);
+        reactions(key, message.mid, m.optJSONObject("interaction_info"));
     }
 
     private void onNewMessage(JSONObject m) throws JSONException {

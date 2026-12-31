@@ -50,6 +50,10 @@ final class WhatsAppConnector implements Connector {
         Wa.sendVideo(chat.id, v.path, v.thumbPath, v.width, v.height, v.seconds, chat.expiry);
     }
 
+    public void react(Store.Chat chat, Store.Message m, String emoji) {
+        Wa.react(chat.id, m.out || m.senderId == null ? "" : m.senderId, m.mid, emoji);
+    }
+
     public void loadHistory(String chatId) { }
 
     public void deleteChat(Store.Chat chat, Store.Message last) {
@@ -131,6 +135,10 @@ final class WhatsAppConnector implements Connector {
                 case "archived":
                     store.set(store.ensure(tag(), o.getString("id")), "archived",
                             o.getBoolean("archived") ? 1 : 0);
+                    break;
+                case "reaction":
+                    store.react(Store.key(tag(), o.getString("id")), o.getString("mid"),
+                            o.getString("sender"), o.getString("emoji"), 1, o.getBoolean("mine"));
                     break;
                 case "removed":
                     service.forget(tag());

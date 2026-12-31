@@ -260,6 +260,9 @@ func handleMessage(c *whatsmeow.Client, evt *events.Message, live bool) {
 		}
 		return
 	}
+	if reaction(c, evt, chat) {
+		return
+	}
 	text := textOf(evt.Message)
 	if text == "" || evt.Message.GetConditionalRevealMessage() != nil {
 		return

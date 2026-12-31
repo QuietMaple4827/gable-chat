@@ -11,6 +11,8 @@ interface Connector {
     void sendText(Store.Chat chat, String text);
     void sendPhoto(Store.Chat chat, String path, int width, int height);
     void sendVideo(Store.Chat chat, Video video);
+    /** Puts an emoji on a message; an empty one takes yours off. */
+    void react(Store.Chat chat, Store.Message message, String emoji);
     void loadHistory(String chatId);
     /** Deletes a one-to-one chat from the user's own account; the other person keeps theirs. */
     void deleteChat(Store.Chat chat, Store.Message last);
