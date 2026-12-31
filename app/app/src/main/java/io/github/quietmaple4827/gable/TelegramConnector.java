@@ -543,6 +543,8 @@ final class TelegramConnector implements Connector {
             message.text = content.getJSONObject("caption").optString("text");
             message.photo = "";
             message.video = true;
+        } else if (type.equals("messageCall")) {
+            message.text = callText(content, message.out);
         } else if (type.equals("messageContactRegistered")) {
             message.text = "Joined Telegram";
         } else {
@@ -579,8 +581,18 @@ final class TelegramConnector implements Connector {
         String text = photo ? "Photo " + content.getJSONObject("caption").optString("text")
                 : video ? "Video " + content.getJSONObject("caption").optString("text")
                 : isType(m, "messageText") ? content.getJSONObject("text").getString("text")
+                : isType(m, "messageCall") ? callText(content, false)
                 : isType(m, "messageContactRegistered") ? "Joined Telegram" : "[not supported yet]";
         service.incoming(chatKey(m.getLong("chat_id")), text, m.optLong("date"));
+    }
+
+    private static String callText(JSONObject content, boolean out) throws JSONException {
+        String kind = content.optBoolean("is_video") ? "video call" : "voice call";
+        String end = content.getJSONObject("discard_reason").getString("@type");
+        boolean unanswered = end.equals("callDiscardReasonMissed")
+                || end.equals("callDiscardReasonDeclined");
+        if (!unanswered) return Character.toUpperCase(kind.charAt(0)) + kind.substring(1);
+        return out ? "Unanswered " + kind : "Missed " + kind;
     }
 
     private static boolean isType(JSONObject message, String type) throws JSONException {

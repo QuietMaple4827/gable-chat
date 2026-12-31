@@ -381,6 +381,7 @@ func handle(raw any) {
 	mu.Lock()
 	c := client
 	mu.Unlock()
+	calls(c, raw)
 	switch evt := raw.(type) {
 	case *events.QR:
 		select {
