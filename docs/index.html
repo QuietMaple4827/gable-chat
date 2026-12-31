@@ -27,23 +27,19 @@ details h3 { font-size:1rem; margin:1rem 0 0; }
 .tabs a { flex:1; text-align:center; padding:.6rem .2rem; border-radius:2rem; color:var(--text); text-decoration:none; font-weight:600; }
 .tabs a[aria-selected="true"] { background:var(--accent); color:var(--on); }
 .panel h2:first-child { margin-top:1.25rem; }
-.panel .shots { flex-wrap:wrap; justify-content:center; overflow:visible; margin-top:1.25rem; }
-.panel .shots img { width:calc(50% - .4rem); }
-.phone { display:none; }
+.shots { margin-top:1.75rem; }
+.shots picture { flex:none; }
+.shots + p { text-align:center; margin-top:0; }
 @media (min-width: 52rem) {
-  main { max-width:62rem; padding-top:3.5rem; }
-  .hero { display:grid; grid-template-columns:minmax(0,1fr) 17rem; gap:4rem; align-items:center; }
-  .phone { display:block; }
-  .phone img { width:100%; height:auto; border-radius:1.6rem; border:6px solid var(--soft); outline:1px solid var(--muted); margin:0; }
+  main { max-width:56rem; padding-top:3.5rem; }
+  .hero { text-align:center; max-width:40rem; margin:0 auto; }
   h1 { font-size:3rem; }
-  .get { display:inline-block; padding:.8rem 1.6rem; margin:1rem .6rem 0 0; }
-  .tabs { justify-content:center; margin-top:3rem; }
+  .get { display:inline-block; padding:.8rem 1.6rem; margin:1rem .3rem 0; }
+  .shots { justify-content:center; gap:1.5rem; overflow:visible; margin-top:2.5rem; }
+  .shots img { width:16rem; }
+  .tabs { justify-content:center; margin-top:2.5rem; }
   .tabs a { flex:0 0 9rem; }
   .panel { max-width:40rem; margin:0 auto; }
-  #screens { max-width:none; }
-  #screens .shots { display:grid; grid-template-columns:repeat(3,minmax(0,16rem)); justify-content:center; gap:1.5rem; }
-  #screens .shots img { width:100%; }
-  #screens p, main > p { text-align:center; }
 }
 </style>
 </head>
@@ -60,12 +56,14 @@ details h3 { font-size:1rem; margin:1rem 0 0; }
 <p><small>Android 14 or newer.</small></p>
 <p class="note"><strong>Before you start:</strong> this is not an official app. WhatsApp can ban a phone number for using it, possibly for good.</p>
 </div>
-<picture class="phone">
-<source srcset="shots/list-dark.png" media="(prefers-color-scheme: dark)">
-<img src="shots/list-light.png" alt="The Gable Chat list">
-</picture>
 </header>
-<nav class="tabs" role="tablist" aria-label="About Gable Chat"><a role="tab" id="tab-install" aria-controls="install" href="#install">Install</a><a role="tab" id="tab-screens" aria-controls="screens" href="#screens">Screens</a><a role="tab" id="tab-guide" aria-controls="guide" href="#guide">Guide</a><a role="tab" id="tab-risk" aria-controls="risk" href="#risk">Risk</a></nav>
+<div class="shots">
+<picture><source srcset="shots/list-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/list-light.png" alt="The chat list"></picture>
+<picture><source srcset="shots/chat-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/chat-light.png" alt="A chat with a reply and reactions"></picture>
+<picture><source srcset="shots/menu-dark.png" media="(prefers-color-scheme: dark)"><img src="shots/menu-light.png" alt="The press-and-hold menu"></picture>
+</div>
+<p><small>Real screens with made-up chats.</small></p>
+<nav class="tabs" role="tablist" aria-label="About Gable Chat"><a role="tab" id="tab-install" aria-controls="install" href="#install">Install</a><a role="tab" id="tab-guide" aria-controls="guide" href="#guide">Guide</a><a role="tab" id="tab-risk" aria-controls="risk" href="#risk">Risk</a></nav>
 <section class="panel" role="tabpanel" id="install" aria-labelledby="tab-install">
 <h2>With F-Droid (updates itself)</h2>
 <ol>
@@ -82,17 +80,6 @@ details h3 { font-size:1rem; margin:1rem 0 0; }
 <li>If Android asks, allow your browser to install apps.</li>
 <li>Open Gable Chat and allow notifications.</li>
 </ol>
-</section>
-<section class="panel" role="tabpanel" id="screens" aria-labelledby="tab-screens">
-<div class="shots">
-<img src="shots/list-light.png" alt="Chat list, light" loading="lazy">
-<img src="shots/chat-light.png" alt="A chat with a reply and reactions, light" loading="lazy">
-<img src="shots/menu-light.png" alt="Reaction and reply menu, light" loading="lazy">
-<img src="shots/list-dark.png" alt="Chat list, dark" loading="lazy">
-<img src="shots/chat-dark.png" alt="A chat, dark" loading="lazy">
-<img src="shots/menu-dark.png" alt="Reaction and reply menu, dark" loading="lazy">
-</div>
-<p><small>Real screens with made-up chats.</small></p>
 </section>
 <section class="panel" role="tabpanel" id="guide" aria-labelledby="tab-guide">
 <h2>Set up</h2>
