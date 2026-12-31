@@ -13,8 +13,6 @@
     var f = all[Math.max(0, Math.min(all.length - 1, i))];
     row.scrollTo({ left: f.offsetLeft + f.offsetWidth / 2 - row.clientWidth / 2, behavior: 'smooth' });
   }
-  document.querySelector('.prev').onclick = function () { go(now - 1); };
-  document.querySelector('.next').onclick = function () { go(now + 1); };
   all.forEach(function (f, i) { f.onclick = function () { go(i); }; });
   row.addEventListener('scroll', mark, { passive: true });
   window.addEventListener('resize', mark);

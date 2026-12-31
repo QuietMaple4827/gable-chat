@@ -60,8 +60,4 @@ strong { font-weight:600; }
 .gallery figcaption { text-align:center; font-size:1.05rem; margin-top:.75rem; transition:opacity .25s; }
 .gallery .side img { opacity:.35; transform:scale(.94); }
 .gallery .side figcaption { opacity:0; }
-.slider button { position:absolute; top:45%; display:none; width:2.75rem; height:2.75rem; border-radius:50%; border:1px solid var(--line); background:var(--card); color:var(--text); font:1.6rem/1 Figtree,system-ui,sans-serif; cursor:pointer; }
-.slider .prev { left:calc(50% - 13rem); }
-.slider .next { right:calc(50% - 13rem); }
-@media (hover:hover) and (min-width:40rem) { .slider button { display:block; } }
 body { overflow-x:clip; }
