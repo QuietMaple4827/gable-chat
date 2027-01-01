@@ -2,8 +2,8 @@
 # Builds the WhatsApp connector into app/app/libs/wa.aar
 set -e
 cd "$(dirname "$0")"
-export PATH="$HOME/.local/go/bin:$HOME/go/bin:$PATH" GOTOOLCHAIN=local
-export ANDROID_HOME="$HOME/Android/Sdk" ANDROID_NDK_HOME="$HOME/Android/Sdk/ndk/30.0.16248370"
+export PATH="$HOME/.local/go/bin:${GOPATH:-$HOME/go}/bin:$PATH" GOTOOLCHAIN=local
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"; export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
 mkdir -p ../app/app/libs
 gomobile bind -target=android/arm64 -androidapi 34 -javapkg io.github.quietmaple4827.gable -trimpath -ldflags="-s -w" -o ../app/app/libs/wa.aar .
 
