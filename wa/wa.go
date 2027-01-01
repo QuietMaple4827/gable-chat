@@ -230,25 +230,6 @@ func expiryOf(msg *waE2E.Message) uint32 {
 	return 0
 }
 
-// change applies deletions, edits and timer changes. It reports true if msg was one.
-func change(chat types.JID, msg *waE2E.Message) bool {
-	p := msg.GetProtocolMessage()
-	if p == nil {
-		return false
-	}
-	switch p.GetType() {
-	case waE2E.ProtocolMessage_REVOKE:
-		emit(m{"t": "revoke", "id": chat.String(), "mid": p.GetKey().GetID()})
-	case waE2E.ProtocolMessage_MESSAGE_EDIT:
-		if text := textOf(p.GetEditedMessage()); text != "" {
-			emit(m{"t": "edit", "id": chat.String(), "mid": p.GetKey().GetID(), "text": text})
-		}
-	case waE2E.ProtocolMessage_EPHEMERAL_SETTING:
-		emit(m{"t": "expiry", "id": chat.String(), "seconds": p.GetEphemeralExpiration()})
-	}
-	return true
-}
-
 func handleMessage(c *whatsmeow.Client, evt *events.Message, live bool) {
 	info := evt.Info
 	if info.Chat.Server == types.BroadcastServer || info.Chat.Server == types.NewsletterServer {
@@ -284,12 +265,12 @@ func handleMessage(c *whatsmeow.Client, evt *events.Message, live bool) {
 		alt = types.JID{}
 	}
 	chat := canonical(c, info.Chat, alt)
-	if change(chat, evt.Message) {
+	if change(c, evt, chat, evt.Message) {
 		return
 	}
 	if evt.Message.GetSecretEncryptedMessage() != nil {
 		if inner, err := c.DecryptSecretEncryptedMessage(ctx, evt); err == nil {
-			change(chat, inner)
+			change(c, evt, chat, inner)
 		}
 		return
 	}

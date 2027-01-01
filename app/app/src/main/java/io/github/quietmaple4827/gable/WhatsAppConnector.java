@@ -86,6 +86,13 @@ final class WhatsAppConnector implements Connector {
         Wa.block(chat.id, on);
     }
 
+    /** Whether an edit or deletion comes from someone entitled to make it. */
+    private boolean allowed(Store store, JSONObject o) throws JSONException {
+        // No "by" means Gable did it itself, just now.
+        return !o.has("by") || store.mayChange(Store.key(tag(), o.getString("id")), o.getString("mid"),
+                o.getString("by"), o.getBoolean("mine"), o.getBoolean("admin"));
+    }
+
     @Override
     public void setTimer(Store.Chat chat, int seconds) {
         Wa.setTimer(chat.id, seconds);
@@ -194,10 +201,15 @@ final class WhatsAppConnector implements Connector {
                     service.deleteHere(Store.key(tag(), o.getString("id")));
                     break;
                 case "revoke":
-                    store.delete(Store.key(tag(), o.getString("id")), o.getString("mid"));
+                    if (allowed(store, o)) {
+                        store.delete(Store.key(tag(), o.getString("id")), o.getString("mid"));
+                    }
                     break;
                 case "edit":
-                    store.setText(Store.key(tag(), o.getString("id")), o.getString("mid"), o.getString("text"));
+                    // An admin may delete someone's message, never reword it.
+                    if (allowed(store, o)) {
+                        store.setText(Store.key(tag(), o.getString("id")), o.getString("mid"), o.getString("text"));
+                    }
                     break;
                 case "avatar":
                     service.changed();

@@ -84,6 +84,8 @@ public class ConnectorService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        // Earlier versions kept the diagnostic log in shared storage.
+        new File(getExternalFilesDir(null), "test.log").delete();
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(
                 "service", "Running in background", NotificationManager.IMPORTANCE_LOW));
@@ -193,12 +195,15 @@ public class ConnectorService extends Service {
 
     /** Removes kept files whose messages are gone. */
     private void tidyPhotos() {
-        File[] kept = new File(getFilesDir(), "media").listFiles();
-        if (kept == null) return;
         java.util.Set<String> used = store.photos();
-        for (File f : kept) {
-            if (!used.contains(f.getPath())
-                    && System.currentTimeMillis() - f.lastModified() > 60 * 60 * 1000) f.delete();
+        // "sent" holds the copies made in order to send something.
+        for (String folder : new String[]{"media", "sent"}) {
+            File[] kept = new File(getFilesDir(), folder).listFiles();
+            if (kept == null) continue;
+            for (File f : kept) {
+                if (!used.contains(f.getPath())
+                        && System.currentTimeMillis() - f.lastModified() > 60 * 60 * 1000) f.delete();
+            }
         }
     }
 
@@ -444,7 +449,7 @@ public class ConnectorService extends Service {
     }
 
     void log(String line) {
-        File file = new File(getExternalFilesDir(null), "test.log");
+        File file = new File(getFilesDir(), "test.log");
         if (file.length() > 200_000) file.delete();
         try (PrintWriter w = new PrintWriter(new FileOutputStream(file, true))) {
             w.println(new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(new Date()) + " " + line);

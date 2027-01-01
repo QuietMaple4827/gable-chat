@@ -211,10 +211,38 @@ final class Store extends SQLiteOpenHelper {
         }
     }
 
+    /** Whether the person behind these addresses may change or remove a stored message. */
+    boolean mayChange(String chat, String mid, String by, boolean mine, boolean admin) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT m.out, m.sender_id, c.is_group"
+                + " FROM messages m JOIN chats c ON c.key=m.chat WHERE m.chat=? AND m.mid=?",
+                new String[]{chat, mid})) {
+            if (!c.moveToFirst()) return false;
+            if (admin) return true;
+            boolean out = c.getInt(0) != 0;
+            if (mine || out) return mine && out;
+            // One to one, anyone who isn't you is the other person.
+            if (c.getInt(2) == 0) return true;
+            return java.util.Arrays.asList(by.split(" ")).contains(c.getString(1));
+        }
+    }
+
+    /** True if a different person's message already has this ID, which must not replace it. */
+    private boolean takenByAnother(String chat, Message m) {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT out, sender_id FROM messages WHERE chat=? AND mid=?", new String[]{chat, m.mid})) {
+            if (!c.moveToFirst()) return false;
+            if ((c.getInt(0) != 0) != m.out) return true;
+            String was = c.getString(1);
+            return !m.out && was != null && !was.isEmpty() && m.senderId != null
+                    && !was.equals(m.senderId);
+        }
+    }
+
     /** Adds or updates a message, keeping a photo already saved for it. */
     void put(String chat, Message m, long expires) {
         // Don't bring back what was deleted when a service sends old messages again.
         if (m.date <= cleared(chat)) return;
+        if (takenByAnother(chat, m)) return;
         // Nor what Gable's own timer has already removed.
         long keep = keep(chat);
         if (keep > 0 && m.date < System.currentTimeMillis() / 1000 - keep) return;
