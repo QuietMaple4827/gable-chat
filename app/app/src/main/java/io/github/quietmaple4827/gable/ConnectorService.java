@@ -217,7 +217,7 @@ public class ConnectorService extends Service {
         }
         Connector c = connector(chat.service);
         if (c == null || !c.ready() || unseen.isEmpty()) return;
-        if (pref(this, "receipts", false)) c.markRead(chat.id, unseen);
+        c.markRead(chat.id, unseen, pref(this, "receipts", false));
         store.set(key, "unread", 0);
     }
 
@@ -291,6 +291,11 @@ public class ConnectorService extends Service {
         Store.Chat chat = store.chat(chatKey);
         if (chat == null || !chat.group) return "In your chat with them";
         return "In the group " + (chat.title.isEmpty() ? "(no name)" : chat.title);
+    }
+
+    /** Someone took a message back. If it was still unread, it no longer counts. */
+    void withdraw(String key, String mid) {
+        if (store.withdraw(key, mid)) dismiss(key);
     }
 
     void incoming(String key, String text, long sentAt) {

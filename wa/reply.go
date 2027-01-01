@@ -7,21 +7,34 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// replyOf returns the words of the message msg quotes, or "" if it quotes none.
-func replyOf(msg *waE2E.Message) string {
+// quoteOf is what msg says about the message it quotes, or nil.
+func quoteOf(msg *waE2E.Message) *waE2E.ContextInfo {
 	var info *waE2E.ContextInfo
 	switch {
 	case msg.GetExtendedTextMessage() != nil:
 		info = msg.GetExtendedTextMessage().GetContextInfo()
+	case msg.GetAudioMessage() != nil:
+		info = msg.GetAudioMessage().GetContextInfo()
 	case msg.GetImageMessage() != nil:
 		info = msg.GetImageMessage().GetContextInfo()
 	case videoOf(msg) != nil:
 		info = videoOf(msg).GetContextInfo()
 	}
+	return info
+}
+
+// replyOf returns the words of the message msg quotes, or "" if it quotes none.
+func replyOf(msg *waE2E.Message) string {
+	info := quoteOf(msg)
 	if info.GetQuotedMessage() == nil {
 		return ""
 	}
 	return textOf(info.GetQuotedMessage())
+}
+
+// replyIDOf is which message that was, so it can be jumped to.
+func replyIDOf(msg *waE2E.Message) string {
+	return quoteOf(msg).GetStanzaID()
 }
 
 // SendReply sends text quoting message id. sender is who wrote that one, empty for yourself.

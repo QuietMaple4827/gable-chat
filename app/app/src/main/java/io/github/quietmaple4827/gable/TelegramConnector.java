@@ -125,6 +125,13 @@ final class TelegramConnector implements Connector {
                         "width", width, "height", height))));
     }
 
+    public void sendVoice(Store.Chat chat, String path, int seconds) {
+        send(obj("sendMessage", "chat_id", Long.parseLong(chat.id), "input_message_content",
+                obj("inputMessageVoiceNote", "voice_note", obj("inputVoiceNote",
+                        "voice_note", obj("inputFileLocal", "path", path), "duration", seconds))));
+    }
+
+    @Override
     public void sendVideo(Store.Chat chat, Video v) {
         JSONObject video = obj("inputVideo", "video", obj("inputFileLocal", "path", v.path),
                 "duration", v.seconds, "width", v.width, "height", v.height,
@@ -226,7 +233,9 @@ final class TelegramConnector implements Connector {
     }
 
     @Override
-    public void markRead(String chatId, List<Store.Message> messages) {
+    public void markRead(String chatId, List<Store.Message> messages, boolean tell) {
+        // Telegram has no way to mark something read without its sender seeing that.
+        if (!tell) return;
         JSONArray ids = new JSONArray();
         for (Store.Message m : messages) ids.put(m.order);
         send(obj("viewMessages", "chat_id", Long.parseLong(chatId), "message_ids", ids,
@@ -353,6 +362,9 @@ final class TelegramConnector implements Connector {
                 case "updateChatReadInbox":
                     if (!channels.contains(o.getLong("chat_id"))) {
                         store.set(chatKey(o.getLong("chat_id")), "unread", o.getInt("unread_count"));
+                        if (o.getInt("unread_count") == 0) {
+                            service.dismiss(chatKey(o.getLong("chat_id")));
+                        }
                     }
                     break;
                 case "updateChatNotificationSettings":
@@ -390,7 +402,7 @@ final class TelegramConnector implements Connector {
                     if (!o.optBoolean("is_permanent") || o.optBoolean("from_cache")) return;
                     JSONArray ids = o.getJSONArray("message_ids");
                     for (int i = 0; i < ids.length(); i++) {
-                        store.delete(chatKey(o.getLong("chat_id")), String.valueOf(ids.getLong(i)));
+                        service.withdraw(chatKey(o.getLong("chat_id")), String.valueOf(ids.getLong(i)));
                     }
                     break;
                 }
@@ -545,6 +557,12 @@ final class TelegramConnector implements Connector {
             message.video = true;
         } else if (type.equals("messageCall")) {
             message.text = callText(content, message.out);
+        } else if (type.equals("messageVoiceNote")) {
+            message.text = content.getJSONObject("caption").optString("text");
+            message.photo = "";
+            message.voice = true;
+        } else if (type.equals("messageContact")) {
+            message.text = contactText(content);
         } else if (type.equals("messageContactRegistered")) {
             message.text = "Joined Telegram";
         } else {
@@ -564,6 +582,7 @@ final class TelegramConnector implements Connector {
             String quoted = quote != null ? quote.getJSONObject("text").getString("text")
                     : service.store.text(key, String.valueOf(reply.optLong("message_id")));
             message.reply = quoted.isEmpty() ? "Earlier message" : quoted;
+            message.replyId = String.valueOf(reply.optLong("message_id"));
         }
         service.store.put(key, message, 0);
         reactions(key, message.mid, m.optJSONObject("interaction_info"));
@@ -583,8 +602,18 @@ final class TelegramConnector implements Connector {
                 : video ? (gif ? "GIF " : "Video ") + content.getJSONObject("caption").optString("text")
                 : isType(m, "messageText") ? content.getJSONObject("text").getString("text")
                 : isType(m, "messageCall") ? callText(content, false)
+                : isType(m, "messageContact") ? contactText(content)
+                : isType(m, "messageVoiceNote") ? "Voice message"
                 : isType(m, "messageContactRegistered") ? "Joined Telegram" : "[not supported yet]";
         service.incoming(chatKey(m.getLong("chat_id")), text, m.optLong("date"));
+    }
+
+    private static String contactText(JSONObject content) throws JSONException {
+        JSONObject c = content.getJSONObject("contact");
+        String name = (c.optString("first_name") + " " + c.optString("last_name")).trim();
+        String phone = c.optString("phone_number");
+        if (!phone.isEmpty() && !phone.startsWith("+")) phone = "+" + phone;
+        return "Contact: " + name + (phone.isEmpty() ? "" : "\n" + phone);
     }
 
     private static String callText(JSONObject content, boolean out) throws JSONException {
@@ -622,11 +651,15 @@ final class TelegramConnector implements Connector {
     private void fetchMedia(JSONObject m, String saveName) throws JSONException {
         JSONObject content = m.getJSONObject("content");
         boolean video = isType(m, "messageVideo") || isType(m, "messageAnimation");
-        if (!(video || isType(m, "messagePhoto")) || content.optBoolean("is_secret")
+        boolean voice = isType(m, "messageVoiceNote");
+        if (!(video || voice || isType(m, "messagePhoto")) || content.optBoolean("is_secret")
                 || !m.isNull("self_destruct_type")) return;
         Photo wanted = new Photo();
         JSONObject file;
-        if (video) {
+        if (voice) {
+            file = content.getJSONObject("voice_note").getJSONObject("voice");
+            saveName = null;
+        } else if (video) {
             file = videoFile(content);
             String mime = media(content).optString("mime_type");
             wanted.extension = mime.contains("webm") ? ".webm"

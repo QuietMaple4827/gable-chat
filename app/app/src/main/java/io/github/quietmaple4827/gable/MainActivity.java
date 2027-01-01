@@ -122,6 +122,13 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private Rows<Store.Chat> chatRows;
     private Rows<Store.Message> messageRows;
     private Rows<Contact> contactRows;
+    private ListView messageList;
+    private Button micButton;
+    private android.media.MediaRecorder recorder;
+    private File recording;
+    private String recordingChat, playingId;
+    private long recordingSince;
+    private android.media.MediaPlayer voicePlayer;
     private LinearLayout banner, sheet;
     private TextView waStatus, tgStatus;
 
@@ -168,6 +175,8 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     /** Follows a tapped notification, then draws. */
     private void handle(Intent intent) {
+        // After any lock screen is up, so that nothing shows over it.
+        if (isShare(intent)) root.post(this::takeShare);
         String chat = intent.getStringExtra("chat");
         if (chat != null) {
             open(chat);
@@ -215,6 +224,8 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     @Override
     protected void onStop() {
+        stopRecording(false);
+        stopPlaying();
         if (service != null) service.listener = null;
         unbindService(connection);
         if (lockScreen == null) leftAt = android.os.SystemClock.elapsedRealtime();
@@ -247,6 +258,8 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     }
 
     private void go(String to) {
+        stopRecording(false);
+        stopPlaying();
         page = to;
         picked = null;
         settingsScroll = null;
@@ -675,7 +688,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             replyBar.setVisibility(View.GONE);
             return;
         }
-        String words = m.text == null || m.text.isEmpty() ? "Photo or video" : m.text;
+        String words = m.voice ? "Voice message" : m.text == null || m.text.isEmpty() ? "Photo or video" : m.text;
         replyBar.setText("Replying to: " + words + "   \u2715");
         replyBar.setContentDescription("Replying to " + words + ". Tap to cancel.");
         replyBar.setVisibility(View.VISIBLE);
@@ -766,6 +779,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     // One chat.
 
     private void buildChat() {
+        stopRecording(false);
         Store.Chat chat = service.store.chat(chatKey);
         LinearLayout screen = column();
         LinearLayout head = header("", 1, true);
@@ -806,7 +820,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         screen.addView(rule, new LinearLayout.LayoutParams(-1, look.dp(1)));
 
         messageRows = new Rows<>(m -> bubble(m, chat));
-        ListView list = listView(messageRows);
+        ListView list = messageList = listView(messageRows);
         list.setSelector(android.R.color.transparent);
         list.setStackFromBottom(true);
         list.setTranscriptMode(ListView.TRANSCRIPT_MODE_NORMAL);
@@ -832,9 +846,17 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         message.setMaxLines(5);
         compose.addView(message, gap(grow(), 8, 0));
+        boolean voices = !chat.service.equals("SMS");
         Button sendButton = look.button("Send", true, () -> {
             String s = message.getText().toString().trim();
-            if (s.isEmpty()) return;
+            if (recorder != null) {
+                stopRecording(true);
+                return;
+            }
+            if (s.isEmpty()) {
+                if (voices && editing == null) startRecording(chat);
+                return;
+            }
             Connector c = service.connector(chat.service);
             if (c == null || !c.ready()) {
                 service.error("Not connected yet. Your message is still in the box.");
@@ -855,6 +877,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         sendButton.setTextColor(look.inkOn(chat.title));
         compose.addView(sendButton, gap(new LinearLayout.LayoutParams(-2, look.dp(48)), 8, 0));
         screen.addView(compose);
+        micButton = voices ? sendButton : null;
+        showMic(message);
+        onType(message, () -> showMic(message));
         root.addView(screen);
     }
 
@@ -866,6 +891,155 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         service.visibleChat = chatKey;
         service.dismiss(chatKey);
         service.seen(chatKey, messageRows.items);
+    }
+
+    /** Scrolls back to the message this one replies to, and marks it for a moment. */
+    private void jumpToQuoted(Store.Message reply) {
+        List<Store.Message> all = messageRows.items;
+        int at = -1;
+        for (int i = all.size() - 1; i >= 0 && at < 0; i--) {
+            if (all.get(i).mid.equals(reply.replyId)) at = i;
+        }
+        // Messages saved before Gable noted which one was quoted are matched by their words.
+        for (int i = all.indexOf(reply) - 1; i >= 0 && at < 0; i--) {
+            String words = all.get(i).text;
+            if (words != null && !words.isEmpty() && (words.equals(reply.reply)
+                    || reply.reply.equals("[photo] " + words) || reply.reply.equals("[video] " + words))) {
+                at = i;
+            }
+        }
+        if (at < 0) {
+            service.error("That message isn't in Gable");
+            return;
+        }
+        int row = at;
+        ListView list = messageList;
+        list.setSelectionFromTop(row, look.dp(80));
+        list.postDelayed(() -> {
+            View found = list.getChildAt(row - list.getFirstVisiblePosition());
+            if (found == null) return;
+            found.setBackgroundColor(look.line);
+            found.postDelayed(() -> found.setBackground(null), 1200);
+        }, 80);
+    }
+
+    /** Only what Gable actually holds can be sent on. */
+    private static boolean canForward(Store.Message m) {
+        if (m.photo != null) return !m.photo.isEmpty();
+        return m.text != null && !m.text.isEmpty() && !m.text.startsWith("[not supported")
+                && !m.text.startsWith("[Meta AI");
+    }
+
+    private void forward(Store.Message m) {
+        pickChat("Forward to", m.photo != null, to ->
+                new AlertDialog.Builder(this).setTitle("Forward to " + to.title + "?")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Forward", (d, w) -> sendOn(m, to))
+                        .show());
+    }
+
+    private static boolean isShare(Intent intent) {
+        String action = intent.getAction();
+        return (Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action))
+                && (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0;
+    }
+
+    /** Something another app handed over: a link, some words, or up to ten photos or videos. */
+    private void takeShare() {
+        Intent intent = getIntent();
+        // While locked, it waits for the unlock.
+        if (service == null || !isShare(intent) || setting("lock", false) && !unlocked) return;
+        CharSequence words = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        List<Uri> files = new ArrayList<>();
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            Uri one = intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
+            if (one != null) files.add(one);
+        } else {
+            ArrayList<Uri> many = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri.class);
+            if (many != null) files.addAll(many);
+        }
+        intent.setAction(null);
+        // Only what another app offers properly; never a path into Gable's own files.
+        files.removeIf(u -> !"content".equals(u.getScheme()));
+        if (files.size() > 10) files = files.subList(0, 10);
+        String text = words == null ? "" : words.toString().trim();
+        if (files.isEmpty() && text.isEmpty()) return;
+        List<Uri> shared = files;
+        pickChat("Send to", !shared.isEmpty(), to -> {
+            if (shared.isEmpty()) {
+                // Into the box, so you can add to it before sending.
+                open(to.key);
+                replyBox.setText(text);
+                replyBox.setSelection(replyBox.length());
+                return;
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("Send " + (shared.size() == 1 ? "this" : shared.size() + " items")
+                            + " to " + to.title + "?")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Send", (d, w) -> {
+                        for (Uri uri : shared) {
+                            String type = getContentResolver().getType(uri);
+                            send(to.key, uri, type != null && type.startsWith("video/"));
+                        }
+                        Connector c = service.connector(to.service);
+                        if (!text.isEmpty() && c != null && c.ready()) c.sendText(to, text);
+                        open(to.key);
+                    })
+                    .show();
+        });
+    }
+
+    private void pickChat(String heading, boolean media, java.util.function.Consumer<Store.Chat> chosen) {
+        List<Store.Chat> chats = service.store.chats();
+        // Text messages by SMS carry words only.
+        chats.removeIf(c -> media && c.service.equals("SMS"));
+        List<Store.Chat> shown = new java.util.ArrayList<>(chats);
+        LinearLayout box = column();
+        EditText find = look.field("Search chats", plainText());
+        box.addView(find, inset());
+        android.widget.ArrayAdapter<String> names = new android.widget.ArrayAdapter<>(
+                this, android.R.layout.simple_list_item_1);
+        ListView list = new ListView(this);
+        list.setAdapter(names);
+        box.addView(list, new LinearLayout.LayoutParams(-1, look.dp(360)));
+        Runnable fill = () -> {
+            String wanted = find.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+            shown.clear();
+            names.clear();
+            for (Store.Chat c : chats) {
+                if (!c.title.toLowerCase(java.util.Locale.ROOT).contains(wanted)) continue;
+                shown.add(c);
+                names.add(c.title + "  \u00b7  " + serviceName(c.service));
+            }
+        };
+        fill.run();
+        onType(find, fill);
+        AlertDialog picker = new AlertDialog.Builder(this).setTitle(heading)
+                .setView(box).setNegativeButton("Cancel", null).create();
+        list.setOnItemClickListener((p, v, i, id) -> {
+            picker.dismiss();
+            chosen.accept(shown.get(i));
+        });
+        secure(picker.getWindow());
+        picker.show();
+    }
+
+    private void sendOn(Store.Message m, Store.Chat to) {
+        Connector c = service.connector(to.service);
+        if (c == null || !c.ready()) {
+            service.error("Not connected yet, so nothing was sent.");
+            return;
+        }
+        if (m.voice) {
+            c.sendVoice(to, m.photo, seconds(m.photo));
+        } else if (m.photo != null) {
+            Uri from = m.photo.startsWith("content:") ? Uri.parse(m.photo)
+                    : Uri.fromFile(new File(m.photo));
+            send(to.key, from, m.video);
+        }
+        if (m.text != null && !m.text.isEmpty()) c.sendText(to, m.text);
+        service.error("Forwarded to " + to.title);
     }
 
     private View bubble(Store.Message m, Store.Chat chat) {
@@ -895,9 +1069,13 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             quote.addView(q, natural());
             LinearLayout.LayoutParams p = natural();
             p.bottomMargin = look.dp(5);
+            quote.setOnClickListener(v -> jumpToQuoted(m));
+            quote.setContentDescription("Reply to: " + m.reply + ". Tap to see it.");
             b.addView(quote, p);
         }
-        if (m.photo != null && m.video) {
+        if (m.voice) {
+            b.addView(voiceView(m, ink), natural());
+        } else if (m.photo != null && m.video) {
             b.addView(videoView(m, ink), natural());
         } else if (m.photo != null) {
             Bitmap picture = m.photo.isEmpty() ? null : picture(m.photo);
@@ -908,9 +1086,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 image.setImageBitmap(picture);
                 image.setAdjustViewBounds(true);
                 image.setContentDescription("Photo");
-                if (m.photo.startsWith("content:")) {
-                    image.setOnClickListener(v -> view(m.photo));
-                }
+                image.setOnClickListener(v -> view(m.photo));
                 b.addView(image, new LinearLayout.LayoutParams(look.dp(220), -2));
             }
         }
@@ -1046,6 +1222,10 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 dialog.dismiss();
                 startEdit(m);
             });
+            if (canForward(m)) sheetRow(sheet, "\u21aa  Forward", look.text, () -> {
+                dialog.dismiss();
+                forward(m);
+            });
             sheetRow(sheet, "\u29c9  Copy text", look.text, () -> {
                 dialog.dismiss();
                 getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
@@ -1151,30 +1331,208 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         });
     }
 
-    private void view(String photo) {
-        if (!photo.startsWith("content:")) {
-            android.app.Dialog dialog = new android.app.Dialog(this,
-                    android.R.style.Theme_Black_NoTitleBar_Fullscreen);
-            ImageView full = new ImageView(this);
-            try {
-                full.setImageBitmap(shrink(ImageDecoder.createSource(new File(photo)), 2400));
-            } catch (IOException e) {
-                service.error("Could not show that photo");
-                return;
-            }
-            full.setContentDescription("Photo. Tap to close.");
-            full.setOnClickListener(v -> dialog.dismiss());
-            dialog.setContentView(full);
-            secure(dialog.getWindow());
-            dialog.show();
+    /** A photo, full screen. Pinch to zoom, drag to move, tap to close. */
+    private void showMic(EditText box) {
+        if (micButton == null || recorder != null) return;
+        boolean empty = box.getText().toString().trim().isEmpty() && editing == null;
+        micButton.setText(empty ? "\uD83C\uDFA4" : "Send");
+        micButton.setContentDescription(empty ? "Record a voice message" : "Send");
+    }
+
+    private void startRecording(Store.Chat chat) {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 5);
             return;
         }
+        stopPlaying();
+        replyWith(null);
+        File dir = new File(getFilesDir(), "sent");
+        dir.mkdirs();
+        android.media.MediaRecorder r = new android.media.MediaRecorder(this);
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(photo), "image/jpeg")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-        } catch (android.content.ActivityNotFoundException e) {
-            service.error("No app to show photos");
+            recording = File.createTempFile("voice", ".ogg", dir);
+            r.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
+            r.setOutputFormat(android.media.MediaRecorder.OutputFormat.OGG);
+            r.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.OPUS);
+            r.setAudioSamplingRate(48000);
+            r.setAudioChannels(1);
+            r.setAudioEncodingBitRate(32000);
+            r.setOutputFile(recording);
+            r.prepare();
+            r.start();
+        } catch (IOException | RuntimeException e) {
+            r.release();
+            service.error("Could not start recording");
+            return;
         }
+        recorder = r;
+        recordingChat = chat.key;
+        recordingSince = android.os.SystemClock.elapsedRealtime();
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        micButton.setText("Send");
+        micButton.setContentDescription("Send the voice message");
+        replyBar.setOnClickListener(v -> stopRecording(false));
+        replyBar.setVisibility(View.VISIBLE);
+        tick(r);
+    }
+
+    private void tick(android.media.MediaRecorder r) {
+        if (recorder != r) return;
+        long s = (android.os.SystemClock.elapsedRealtime() - recordingSince) / 1000;
+        replyBar.setText("\u25cf Recording " + clock((int) s) + "     Cancel \u2715");
+        replyBar.postDelayed(() -> tick(r), 500);
+    }
+
+    /** Ends a recording, sending it or throwing it away. */
+    private void stopRecording(boolean send) {
+        if (recorder == null) return;
+        android.media.MediaRecorder r = recorder;
+        recorder = null;
+        boolean good = true;
+        try {
+            r.stop();
+        } catch (RuntimeException e) {
+            good = false; // Stopped before anything was captured.
+        }
+        r.release();
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        replyBar.setVisibility(View.GONE);
+        replyBar.setOnClickListener(v -> replyWith(null));
+        showMic(replyBox);
+        int length = (int) ((android.os.SystemClock.elapsedRealtime() - recordingSince + 500) / 1000);
+        if (!send || !good || length < 1) {
+            recording.delete();
+            return;
+        }
+        Store.Chat chat = service.store.chat(recordingChat);
+        Connector c = chat == null ? null : service.connector(chat.service);
+        if (c == null || !c.ready()) {
+            service.error("Not connected, so the voice message was not sent.");
+            recording.delete();
+            return;
+        }
+        c.sendVoice(chat, recording.getPath(), length);
+    }
+
+    private static String clock(int seconds) {
+        return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
+    }
+
+    private static int seconds(String file) {
+        try (android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever()) {
+            r.setDataSource(file);
+            return Integer.parseInt(r.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)) / 1000;
+        } catch (IOException | RuntimeException e) {
+            return 0;
+        }
+    }
+
+    private View voiceView(Store.Message m, int ink) {
+        boolean here = m.photo != null && !m.photo.isEmpty();
+        String length = here ? clock(seconds(m.photo)) : "";
+        TextView t = look.label("", 14, ink, false);
+        t.setText(!here ? "\u25b6  Voice message (open the other app)"
+                : (m.mid.equals(playingId) ? "\u25a0  Playing  " : "\u25b6  Voice message  ") + length);
+        t.setMinHeight(look.dp(44));
+        t.setMinWidth(look.dp(180));
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        if (here) t.setOnClickListener(v -> play(m));
+        return t;
+    }
+
+    private void play(Store.Message m) {
+        boolean again = m.mid.equals(playingId);
+        stopPlaying();
+        if (!again && recorder == null) {
+            android.media.MediaPlayer p = new android.media.MediaPlayer();
+            try {
+                p.setDataSource(m.photo);
+                p.setOnCompletionListener(done -> {
+                    stopPlaying();
+                    messageRows.notifyDataSetChanged();
+                });
+                p.prepare();
+                p.start();
+                voicePlayer = p;
+                playingId = m.mid;
+            } catch (IOException | RuntimeException e) {
+                p.release();
+                service.error("Could not play that voice message");
+            }
+        }
+        messageRows.notifyDataSetChanged();
+    }
+
+    private void stopPlaying() {
+        if (voicePlayer != null) voicePlayer.release();
+        voicePlayer = null;
+        playingId = null;
+    }
+
+    private void view(String photo) {
+        android.app.Dialog dialog = new android.app.Dialog(this,
+                android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        ImageView full = new ImageView(this);
+        try {
+            full.setImageBitmap(shrink(photo.startsWith("content:")
+                    ? ImageDecoder.createSource(getContentResolver(), Uri.parse(photo))
+                    : ImageDecoder.createSource(new File(photo)), 2400));
+        } catch (IOException | RuntimeException e) {
+            service.error("Could not show that photo");
+            return;
+        }
+        full.setContentDescription("Photo. Tap to close.");
+        zoomable(full, dialog::dismiss);
+        dialog.setContentView(full);
+        secure(dialog.getWindow());
+        dialog.show();
+    }
+
+    private void zoomable(ImageView image, Runnable tapped) {
+        android.view.ScaleGestureDetector pinch = new android.view.ScaleGestureDetector(this,
+                new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                    @Override
+                    public boolean onScale(android.view.ScaleGestureDetector d) {
+                        float scale = Math.max(1, Math.min(5, image.getScaleX() * d.getScaleFactor()));
+                        image.setScaleX(scale);
+                        image.setScaleY(scale);
+                        if (scale == 1) {
+                            image.setTranslationX(0);
+                            image.setTranslationY(0);
+                        }
+                        return true;
+                    }
+                });
+        android.view.GestureDetector touch = new android.view.GestureDetector(this,
+                new android.view.GestureDetector.SimpleOnGestureListener() {
+                    @Override
+                    public boolean onSingleTapUp(MotionEvent e) {
+                        tapped.run();
+                        return true;
+                    }
+
+                    @Override
+                    public boolean onScroll(MotionEvent from, MotionEvent to, float dx, float dy) {
+                        float scale = image.getScaleX();
+                        if (scale == 1) return false;
+                        float maxX = image.getWidth() * (scale - 1) / 2;
+                        float maxY = image.getHeight() * (scale - 1) / 2;
+                        image.setTranslationX(Math.max(-maxX, Math.min(maxX, image.getTranslationX() - dx)));
+                        image.setTranslationY(Math.max(-maxY, Math.min(maxY, image.getTranslationY() - dy)));
+                        return true;
+                    }
+                });
+        // Screen positions, because the picture itself moves under the fingers.
+        image.setOnTouchListener((v, e) -> {
+            MotionEvent screen = MotionEvent.obtain(e);
+            screen.setLocation(e.getRawX(), e.getRawY());
+            pinch.onTouchEvent(e);
+            if (!pinch.isInProgress()) touch.onTouchEvent(screen);
+            screen.recycle();
+            return true;
+        });
     }
 
     @Override
@@ -1683,6 +2041,13 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     @Override
     public void onRequestPermissionsResult(int request, String[] asked, int[] results) {
+        if (request == 5) {
+            if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    && service != null) {
+                service.error("Tap the microphone again to record");
+            }
+            return;
+        }
         if (request == 4 && service != null && callChat != null) {
             Store.Chat chat = service.store.chat(callChat);
             callChat = null;
@@ -1790,6 +2155,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             if (lockScreen != null) lockScreen.dismiss();
             lockScreen = null;
             render();
+            takeShare();
         });
     }
 

@@ -11,6 +11,8 @@ interface Connector {
     void sendText(Store.Chat chat, String text);
     void sendPhoto(Store.Chat chat, String path, int width, int height);
     void sendVideo(Store.Chat chat, Video video);
+    /** Sends a voice note, an Ogg Opus file recorded here. */
+    void sendVoice(Store.Chat chat, String path, int seconds);
     /** Puts an emoji on a message; an empty one takes yours off. */
     void react(Store.Chat chat, Store.Message message, String emoji);
     /** Deletes one of your own messages for everyone in the chat. */
@@ -28,8 +30,8 @@ interface Connector {
     void loadPicture(Store.Chat chat);
     /** Deletes a one-to-one chat from the user's own account; the other person keeps theirs. */
     void deleteChat(Store.Chat chat, Store.Message last);
-    /** Tells the service these incoming messages have been seen. */
-    void markRead(String chatId, List<Store.Message> messages);
+    /** Marks incoming messages seen; the sender is told only if tell is set. */
+    void markRead(String chatId, List<Store.Message> messages, boolean tell);
     /** Asks for the contact list; it arrives through ConnectorService.contact. */
     void requestContacts();
     /** Checks whether one chosen person, known by phone number, is on this service. */

@@ -223,6 +223,7 @@ final class SmsConnector implements Connector {
 
     @Override public void sendPhoto(Store.Chat c, String path, int width, int height) { textOnly(); }
     @Override public void sendVideo(Store.Chat c, Video video) { textOnly(); }
+    @Override public void sendVoice(Store.Chat c, String path, int seconds) { textOnly(); }
     @Override public void react(Store.Chat c, Store.Message m, String emoji) { textOnly(); }
     @Override public void deleteForEveryone(Store.Chat c, Store.Message m) { textOnly(); }
     @Override public void editText(Store.Chat c, Store.Message m, String text) { textOnly(); }
@@ -254,7 +255,7 @@ final class SmsConnector implements Connector {
         }
     }
     @Override public void deleteChat(Store.Chat chat, Store.Message last) { }
-    @Override public void markRead(String chatId, List<Store.Message> messages) { }
+    @Override public void markRead(String chatId, List<Store.Message> messages, boolean tell) { }
     @Override public void requestContacts() { }
     @Override public void lookup(String phone) { }
     @Override public void setNetwork(String type) { }

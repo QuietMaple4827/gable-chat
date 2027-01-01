@@ -224,6 +224,8 @@ func expiryOf(msg *waE2E.Message) uint32 {
 		return msg.GetExtendedTextMessage().GetContextInfo().GetExpiration()
 	case msg.GetImageMessage() != nil:
 		return msg.GetImageMessage().GetContextInfo().GetExpiration()
+	case msg.GetAudioMessage() != nil:
+		return msg.GetAudioMessage().GetContextInfo().GetExpiration()
 	case videoOf(msg) != nil:
 		return videoOf(msg).GetContextInfo().GetExpiration()
 	}
@@ -306,15 +308,24 @@ func handleMessage(c *whatsmeow.Client, evt *events.Message, live bool) {
 	if video != nil {
 		text = video.GetCaption()
 	}
+	voice := evt.Message.GetAudioMessage()
+	if voice != nil {
+		text = ""
+	}
 	emit(m{"t": "msg", "id": chat.String(), "mid": info.ID, "name": chatName, "group": info.IsGroup,
 		"sender": info.Sender.ToNonAD().String(), "senderName": senderName, "out": info.IsFromMe,
-		"ts": info.Timestamp.Unix(), "text": text, "photo": img != nil, "video": video != nil, "live": live,
-		"reply": replyOf(evt.Message), "expiry": expiryOf(evt.Message), "muted": muted(c, chat)})
+		"ts": info.Timestamp.Unix(), "text": text, "photo": img != nil, "video": video != nil, "voice": voice != nil, "live": live,
+		"reply": replyOf(evt.Message), "replyId": replyIDOf(evt.Message), "expiry": expiryOf(evt.Message), "muted": muted(c, chat)})
 
 	if live && video != nil && !info.IsFromMe && !evt.IsViewOnce && !evt.IsEphemeral &&
 		video.GetFileLength() <= maxVideo {
 		go downloadVideo(c, video, chat.String(), info.ID,
 			filepath.Join(tmpDir, "whatsapp-"+filepath.Base(info.ID)+".mp4"))
+	}
+
+	// Kept inside Gable only, so disappearing chats are fine; view-once is not fetched.
+	if live && voice != nil && !evt.IsViewOnce && voice.GetFileLength() <= maxVideo {
+		go downloadVoice(c, voice, chat.String(), info.ID, tmpDir)
 	}
 
 	// View-once photos are never saved.
@@ -479,8 +490,9 @@ func send(c *whatsmeow.Client, chat string, msg *waE2E.Message, text, local stri
 	}
 	emit(m{"t": "msg", "id": chat, "mid": resp.ID, "name": "", "group": jid.Server == types.GroupServer,
 		"sender": "", "senderName": "", "out": true, "ts": resp.Timestamp.Unix(), "text": text,
-		"photo": local != "" && msg.GetVideoMessage() == nil,
-		"video": msg.GetVideoMessage() != nil, "local": local, "live": true, "reply": replyOf(msg), "expiry": expiry, "muted": false})
+		"photo": local != "" && msg.GetVideoMessage() == nil && msg.GetAudioMessage() == nil,
+		"voice": msg.GetAudioMessage() != nil,
+		"video": msg.GetVideoMessage() != nil, "local": local, "live": true, "reply": replyOf(msg), "replyId": replyIDOf(msg), "expiry": expiry, "muted": false})
 }
 
 func timer(expiry int) *waE2E.ContextInfo {
@@ -524,8 +536,9 @@ func SendPhoto(chat, path string, width, height, expiry int) {
 	}()
 }
 
-// MarkRead sends read receipts for messages from one sender, given as a comma-separated list.
-func MarkRead(chat, sender, ids string) {
+// MarkRead marks messages from one sender, given as a comma-separated list, as read. The
+// sender is told only if tell is set; otherwise only your own devices are.
+func MarkRead(chat, sender, ids string, tell bool) {
 	c := current()
 	jid, err := types.ParseJID(chat)
 	if c == nil || err != nil || ids == "" {
@@ -533,7 +546,11 @@ func MarkRead(chat, sender, ids string) {
 	}
 	from, _ := types.ParseJID(sender)
 	go func() {
-		_ = c.MarkRead(ctx, strings.Split(ids, ","), time.Now(), jid, from)
+		var kind []types.ReceiptType
+		if !tell {
+			kind = []types.ReceiptType{types.ReceiptTypeReadSelf}
+		}
+		_ = c.MarkRead(ctx, strings.Split(ids, ","), time.Now(), jid, from, kind...)
 	}()
 }
 

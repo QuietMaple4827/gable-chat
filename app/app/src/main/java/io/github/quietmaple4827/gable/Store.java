@@ -22,8 +22,10 @@ final class Store extends SQLiteOpenHelper {
 
     static final class Message {
         String mid, senderId, sender, text, photo;
+        /** The quoted message's ID, where known. */
+        String replyId;
         long date, order;
-        boolean out, video;
+        boolean out, video, voice;
         /** What to show under the message, and the emoji you put there ("" if none). */
         String reactions = "", myReaction = "";
         /** The words of the message this one replies to, or "". */
@@ -31,7 +33,7 @@ final class Store extends SQLiteOpenHelper {
     }
 
     Store(Context context) {
-        super(context, "messages.db", null, 10);
+        super(context, "messages.db", null, 11);
     }
 
     @Override
@@ -48,6 +50,7 @@ final class Store extends SQLiteOpenHelper {
         addOwnColumns(db);
         addBlocked(db);
         addKeep(db);
+        addReplyId(db);
     }
 
     @Override
@@ -61,6 +64,7 @@ final class Store extends SQLiteOpenHelper {
         if (from < 8) addOwnColumns(db);
         if (from < 9) addBlocked(db);
         if (from < 10) addKeep(db);
+        if (from < 11) addReplyId(db);
     }
 
     /** Set from Gable itself; "muted" belongs to the service and gets overwritten. */
@@ -71,6 +75,10 @@ final class Store extends SQLiteOpenHelper {
 
     private static void addBlocked(SQLiteDatabase db) {
         db.execSQL("ALTER TABLE chats ADD COLUMN blocked INTEGER DEFAULT 0");
+    }
+
+    private static void addReplyId(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE messages ADD COLUMN reply_id TEXT");
     }
 
     private static void addKeep(SQLiteDatabase db) {
@@ -254,8 +262,10 @@ final class Store extends SQLiteOpenHelper {
         v.put("sender", m.sender);
         v.put("text", m.text);
         v.put("expires", expires);
-        v.put("video", m.video ? 1 : 0);
+        // The video column holds 2 for a voice note.
+        v.put("video", m.voice ? 2 : m.video ? 1 : 0);
         if (!m.reply.isEmpty()) v.put("reply", m.reply);
+        if (m.replyId != null && !m.replyId.isEmpty()) v.put("reply_id", m.replyId);
         if (m.photo != null) v.put("photo", m.photo);
         SQLiteDatabase db = getWritableDatabase();
         if (db.update("messages", v, "chat=? AND mid=?", new String[]{chat, m.mid}) == 0) {
@@ -263,6 +273,24 @@ final class Store extends SQLiteOpenHelper {
             v.put("mid", m.mid);
             db.insert("messages", null, v);
         }
+    }
+
+    /** Deletes a message that was taken back. True if that left nothing unread in the chat. */
+    boolean withdraw(String chat, String mid) {
+        SQLiteDatabase db = getWritableDatabase();
+        boolean none = false;
+        try (Cursor c = db.rawQuery("SELECT c.unread, (SELECT COUNT(*) FROM messages a WHERE a.chat=b.chat"
+                + " AND a.out=0 AND (a.date>b.date OR (a.date=b.date AND a.seq>b.seq)))"
+                + " FROM messages b JOIN chats c ON c.key=b.chat WHERE b.chat=? AND b.mid=? AND b.out=0",
+                new String[]{chat, mid})) {
+            // It was unread if fewer messages came after it than are unread.
+            if (c.moveToFirst() && c.getInt(1) < c.getInt(0)) {
+                set(chat, "unread", c.getInt(0) - 1);
+                none = c.getInt(0) == 1;
+            }
+        }
+        delete(chat, mid);
+        return none;
     }
 
     /** A stored message's words, or "" if it isn't here. */
@@ -333,7 +361,7 @@ final class Store extends SQLiteOpenHelper {
 
     private static final String CHATS = "SELECT c.key, c.service, c.id, c.title, c.is_group, c.unread,"
             + " c.expiry, c.muted, m.date,"
-            + " CASE WHEN m.photo IS NOT NULL AND m.text='' THEN CASE WHEN m.video THEN 'Video' ELSE 'Photo' END ELSE m.text END, m.sender, m.out, c.archived, c.pinned, c.quiet, c.keep"
+            + " CASE WHEN m.photo IS NOT NULL AND m.text='' THEN CASE m.video WHEN 2 THEN 'Voice message' WHEN 1 THEN 'Video' ELSE 'Photo' END ELSE m.text END, m.sender, m.out, c.archived, c.pinned, c.quiet, c.keep"
             + " FROM chats c LEFT JOIN messages m ON m.rowid ="
             + " (SELECT rowid FROM messages WHERE chat=c.key ORDER BY date DESC, seq DESC LIMIT 1)";
 
@@ -408,7 +436,7 @@ final class Store extends SQLiteOpenHelper {
     List<Message> messages(String chat) {
         List<Message> list = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery("SELECT * FROM (SELECT mid, date, seq, out,"
-                + " sender_id, sender, text, photo, video, reply FROM messages WHERE chat=?"
+                + " sender_id, sender, text, photo, video, reply, reply_id FROM messages WHERE chat=?"
                 + " ORDER BY date DESC, seq DESC LIMIT 300) ORDER BY date, seq", new String[]{chat})) {
             while (c.moveToNext()) {
                 Message m = new Message();
@@ -420,8 +448,10 @@ final class Store extends SQLiteOpenHelper {
                 m.sender = c.getString(5);
                 m.text = c.getString(6);
                 m.photo = c.getString(7);
-                m.video = c.getInt(8) != 0;
+                m.video = c.getInt(8) == 1;
+                m.voice = c.getInt(8) == 2;
                 m.reply = c.isNull(9) ? "" : c.getString(9);
+                m.replyId = c.getString(10);
                 addReactions(chat, m);
                 list.add(m);
             }

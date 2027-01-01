@@ -53,6 +53,11 @@ final class WhatsAppConnector implements Connector {
         Wa.sendPhoto(chat.id, path, width, height, chat.expiry);
     }
 
+    public void sendVoice(Store.Chat chat, String path, int seconds) {
+        Wa.sendVoice(chat.id, path, seconds, chat.expiry);
+    }
+
+    @Override
     public void sendVideo(Store.Chat chat, Video v) {
         Wa.sendVideo(chat.id, v.path, v.thumbPath, v.width, v.height, v.seconds, chat.expiry);
     }
@@ -104,7 +109,7 @@ final class WhatsAppConnector implements Connector {
     }
 
     @Override
-    public void markRead(String chatId, List<Store.Message> messages) {
+    public void markRead(String chatId, List<Store.Message> messages, boolean tell) {
         Map<String, StringBuilder> bySender = new LinkedHashMap<>();
         for (Store.Message m : messages) {
             String sender = m.senderId == null ? "" : m.senderId;
@@ -112,7 +117,7 @@ final class WhatsAppConnector implements Connector {
             if (ids.length() > 0) ids.append(',');
             ids.append(m.mid);
         }
-        bySender.forEach((sender, ids) -> Wa.markRead(chatId, sender, ids.toString()));
+        bySender.forEach((sender, ids) -> Wa.markRead(chatId, sender, ids.toString(), tell));
     }
 
     public void requestContacts() { Wa.contacts(); }
@@ -202,7 +207,7 @@ final class WhatsAppConnector implements Connector {
                     break;
                 case "revoke":
                     if (allowed(store, o)) {
-                        store.delete(Store.key(tag(), o.getString("id")), o.getString("mid"));
+                        service.withdraw(Store.key(tag(), o.getString("id")), o.getString("mid"));
                     }
                     break;
                 case "edit":
@@ -219,8 +224,8 @@ final class WhatsAppConnector implements Connector {
                     break;
                 case "photo": {
                     File file = new File(o.getString("path"));
-                    if (o.getBoolean("save")) {
-                        String saved = ConnectorService.pref(service, "save_photos", true)
+                    if (o.getBoolean("save") || o.optBoolean("voice")) {
+                        String saved = !o.optBoolean("voice") && ConnectorService.pref(service, "save_photos", true)
                                 ? service.savePhoto(file, o.getString("name"))
                                 : service.keepPhoto(file, o.getString("name"));
                         if (saved != null) {
@@ -270,9 +275,11 @@ final class WhatsAppConnector implements Connector {
         m.sender = o.optString("senderName");
         m.text = o.getString("text");
         m.reply = o.optString("reply");
+        m.replyId = o.optString("replyId");
         boolean seen = store.has(key, m.mid);
         m.video = o.optBoolean("video");
-        if (o.getBoolean("photo") || m.video) {
+        m.voice = o.optBoolean("voice");
+        if (o.getBoolean("photo") || m.video || m.voice) {
             m.photo = o.optString("local");
             if (m.photo.isEmpty() && seen) m.photo = null;
         }
@@ -283,7 +290,7 @@ final class WhatsAppConnector implements Connector {
         } else if (o.getBoolean("live") && !seen) {
             Store.Chat chat = store.chat(key);
             store.set(key, "unread", chat.unread + 1);
-            service.incoming(key, m.video ? "Video " + m.text : o.getBoolean("photo") ? "Photo " + m.text : m.text, m.date);
+            service.incoming(key, m.voice ? "Voice message" : m.video ? "Video " + m.text : o.getBoolean("photo") ? "Photo " + m.text : m.text, m.date);
         }
     }
 }
