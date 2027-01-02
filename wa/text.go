@@ -34,6 +34,8 @@ func button(label, target string) string {
 
 func otherText(msg *waE2E.Message) string {
 	switch {
+	case pollOf(msg) != nil:
+		return "Poll: " + pollOf(msg).GetName()
 	case msg.GetContactMessage() != nil:
 		c := msg.GetContactMessage()
 		return contactText(c.GetDisplayName(), c.GetVcard())

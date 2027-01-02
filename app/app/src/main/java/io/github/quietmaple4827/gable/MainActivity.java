@@ -123,6 +123,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private Rows<Store.Message> messageRows;
     private Rows<Contact> contactRows;
     private ListView messageList;
+    private Uri cameraShot;
+    /** People named in the message being written: {id, name}. */
+    private final List<String[]> mentions = new ArrayList<>();
     private Button micButton;
     private android.media.MediaRecorder recorder;
     private File recording;
@@ -681,7 +684,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         if (m != null && chatKey != null && chatKey.startsWith("SMS:")) return;
         if (editing != null) {
             editing = null;
-            replyBox.setText("");
+            replyBox.setText(getSharedPreferences("drafts", MODE_PRIVATE).getString(chatKey, ""));
         }
         replyTo = m;
         if (m == null) {
@@ -819,6 +822,29 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         rule.setBackgroundColor(look.line);
         screen.addView(rule, new LinearLayout.LayoutParams(-1, look.dp(1)));
 
+        android.content.SharedPreferences hidden = getSharedPreferences("privacy_hidden", MODE_PRIVATE);
+        if (chat.privacy == 2 && !hidden.getBoolean(chat.key, false)) {
+            LinearLayout warn = column();
+            warn.setBackground(look.box(look.card, 0xFFC99A3B, 8, 8, 8, 8));
+            warn.setPadding(look.dp(12), look.dp(8), look.dp(12), 0);
+            warn.addView(look.label("Advanced Chat Privacy is off in this chat.", 13, look.text, false));
+            LinearLayout choices = row(0, 0);
+            TextView on = look.label("Turn it on in WhatsApp", 13, look.accent, true);
+            on.setMinHeight(look.dp(40));
+            on.setGravity(Gravity.CENTER_VERTICAL);
+            on.setOnClickListener(v -> openWhatsApp());
+            TextView no = look.label("Dismiss", 13, look.accent, true);
+            no.setMinHeight(look.dp(40));
+            no.setGravity(Gravity.CENTER_VERTICAL);
+            no.setOnClickListener(v -> {
+                hidden.edit().putBoolean(chat.key, true).apply();
+                warn.setVisibility(View.GONE);
+            });
+            choices.addView(on, grow());
+            choices.addView(no);
+            warn.addView(choices);
+            screen.addView(warn, gap(wide(), 10, 6));
+        }
         messageRows = new Rows<>(m -> bubble(m, chat));
         ListView list = messageList = listView(messageRows);
         list.setSelector(android.R.color.transparent);
@@ -836,9 +862,15 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         screen.addView(replyBar, gap(wide(), 10, 0));
 
         LinearLayout compose = row(10, 8);
-        compose.addView(look.button("+", false, () -> startActivityForResult(
-                new Intent(MediaStore.ACTION_PICK_IMAGES)
-                        .putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 10), 2)),
+        compose.addView(look.button("+", false, () -> new AlertDialog.Builder(this)
+                .setItems(new String[]{"Photos and videos", "Camera"}, (d, which) -> {
+                    if (which == 1) {
+                        takePhoto();
+                        return;
+                    }
+                    startActivityForResult(new Intent(MediaStore.ACTION_PICK_IMAGES)
+                            .putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 10), 2);
+                }).show()),
                 new LinearLayout.LayoutParams(look.dp(48), look.dp(48)));
         compose.getChildAt(0).setContentDescription("Send a photo or video");
         if (chat.service.equals("SMS")) compose.getChildAt(0).setVisibility(View.GONE);
@@ -866,7 +898,16 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 if (!s.equals(editing.text)) c.editText(service.store.chat(chat.key), editing, s);
                 replyWith(null);
             } else if (replyTo == null) {
-                c.sendText(service.store.chat(chat.key), s);
+                List<String[]> named = new ArrayList<>(mentions);
+                // Only people in this group; a draft may have outlived an earlier chat screen.
+                named.removeIf(p -> !s.contains("@" + p[1]));
+                if (chat.key.equals(service.membersOf)) {
+                    named.removeIf(p -> service.members.stream().noneMatch(q -> q[0].equals(p[0])));
+                } else {
+                    named.clear();
+                }
+                if (named.isEmpty()) c.sendText(service.store.chat(chat.key), s);
+                else c.sendMention(service.store.chat(chat.key), s, named);
             } else {
                 c.sendReply(service.store.chat(chat.key), s, replyTo);
                 replyWith(null);
@@ -876,7 +917,24 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         sendButton.setBackground(look.shape(look.color(chat.title), 8));
         sendButton.setTextColor(look.inkOn(chat.title));
         compose.addView(sendButton, gap(new LinearLayout.LayoutParams(-2, look.dp(48)), 8, 0));
+        LinearLayout suggestions = column();
+        screen.addView(suggestions);
         screen.addView(compose);
+        android.content.SharedPreferences drafts = getSharedPreferences("drafts", MODE_PRIVATE);
+        message.setText(drafts.getString(chat.key, ""));
+        message.setSelection(message.length());
+        if (chat.group) {
+            Connector c = service.connector(chat.service);
+            if (c != null && c.ready()) c.requestMembers(chat);
+        }
+        onType(message, () -> {
+            if (editing == null) {
+                String written = message.getText().toString();
+                if (written.isEmpty()) drafts.edit().remove(chat.key).apply();
+                else drafts.edit().putString(chat.key, written).apply();
+            }
+            if (chat.group) suggest(chat, message, suggestions);
+        });
         micButton = voices ? sendButton : null;
         showMic(message);
         onType(message, () -> showMic(message));
@@ -980,10 +1038,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                     .setPositiveButton("Send", (d, w) -> {
                         for (Uri uri : shared) {
                             String type = getContentResolver().getType(uri);
-                            send(to.key, uri, type != null && type.startsWith("video/"));
+                            send(to.key, uri, type != null && type.startsWith("video/"),
+                                    uri == shared.get(0) ? text : "");
                         }
-                        Connector c = service.connector(to.service);
-                        if (!text.isEmpty() && c != null && c.ready()) c.sendText(to, text);
                         open(to.key);
                     })
                     .show();
@@ -1036,9 +1093,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         } else if (m.photo != null) {
             Uri from = m.photo.startsWith("content:") ? Uri.parse(m.photo)
                     : Uri.fromFile(new File(m.photo));
-            send(to.key, from, m.video);
+            send(to.key, from, m.video, m.text == null ? "" : m.text);
         }
-        if (m.text != null && !m.text.isEmpty()) c.sendText(to, m.text);
+        if (m.photo == null && m.text != null && !m.text.isEmpty()) c.sendText(to, m.text);
         service.error("Forwarded to " + to.title);
     }
 
@@ -1090,7 +1147,10 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                 b.addView(image, new LinearLayout.LayoutParams(look.dp(220), -2));
             }
         }
-        if (m.text != null && !m.text.isEmpty()) {
+        org.json.JSONObject poll = Store.pollOf(m.extra), link = Store.part(m.extra, "link");
+        if (poll != null) b.addView(pollView(m, chat, poll, ink), natural());
+        if (link != null && setting("previews", true)) b.addView(linkView(link, ink), natural());
+        if (poll == null && m.text != null && !m.text.isEmpty()) {
             TextView t = look.label(m.text, 15, ink, false);
             // Web addresses open in the browser when tapped.
             android.text.util.Linkify.addLinks(t, android.text.util.Linkify.WEB_URLS);
@@ -1332,6 +1392,119 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     }
 
     /** A photo, full screen. Pinch to zoom, drag to move, tap to close. */
+    private View linkView(org.json.JSONObject link, int ink) {
+        LinearLayout box = row(0, 0);
+        View bar = new View(this);
+        bar.setBackgroundColor(ink);
+        box.addView(bar, new LinearLayout.LayoutParams(look.dp(3), -1));
+        byte[] thumb = android.util.Base64.decode(link.optString("thumb"), android.util.Base64.DEFAULT);
+        Bitmap small = thumb.length == 0 ? null
+                : android.graphics.BitmapFactory.decodeByteArray(thumb, 0, thumb.length);
+        if (small != null) {
+            ImageView image = new ImageView(this);
+            image.setImageBitmap(small);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            box.addView(image, gap(new LinearLayout.LayoutParams(look.dp(48), look.dp(48)), 8, 0));
+        }
+        LinearLayout words = column();
+        words.setPadding(look.dp(8), 0, 0, 0);
+        TextView title = look.label(link.optString("title"), 13, ink, true);
+        title.setMaxLines(2);
+        title.setMaxWidth(look.dp(190));
+        words.addView(title, natural());
+        String about = link.optString("about");
+        if (!about.isEmpty()) {
+            TextView t = look.label(about, 12, ink, false);
+            t.setMaxLines(2);
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            t.setMaxWidth(look.dp(190));
+            words.addView(t, natural());
+        }
+        box.addView(words, natural());
+        box.setPadding(0, 0, 0, look.dp(6));
+        return box;
+    }
+
+    /** The question, each choice with its count, and yours marked. Tap a choice to vote. */
+    private View pollView(Store.Message m, Store.Chat chat, org.json.JSONObject poll, int ink) {
+        org.json.JSONArray options = poll.optJSONArray("options");
+        org.json.JSONArray hashes = poll.optJSONArray("hashes");
+        int n = options == null ? 0 : options.length();
+        int[] counts = new int[n];
+        List<Integer> mine = new ArrayList<>();
+        if (hashes != null) {
+            // WhatsApp: Gable counts the votes it has seen arrive.
+            java.util.Map<String, String> votes = service.store.votes(chatKey, m.mid);
+            for (int i = 0; i < n; i++) {
+                for (java.util.Map.Entry<String, String> v : votes.entrySet()) {
+                    if (!v.getValue().contains(hashes.optString(i))) continue;
+                    counts[i]++;
+                    if (v.getKey().equals("me")) mine.add(i);
+                }
+            }
+        } else {
+            for (int i = 0; i < n; i++) counts[i] = poll.optJSONArray("counts").optInt(i);
+            org.json.JSONArray chosen = poll.optJSONArray("mine");
+            for (int i = 0; i < chosen.length(); i++) mine.add(chosen.optInt(i));
+        }
+        LinearLayout box = column();
+        String question = m.text.startsWith("Poll: ") ? m.text.substring(6) : m.text;
+        TextView q = look.label(question, 15, ink, true);
+        q.setMaxWidth(look.dp(240));
+        box.addView(q, natural());
+        for (int i = 0; i < n; i++) {
+            boolean on = mine.contains(i);
+            TextView t = look.label((on ? "\u25cf  " : "\u25cb  ") + options.optString(i)
+                    + (counts[i] > 0 ? "   " + counts[i] : ""), 14, ink, on);
+            t.setMinHeight(look.dp(40));
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setMaxWidth(look.dp(240));
+            int choice = i;
+            t.setOnClickListener(v -> {
+                Connector c = service.connector(chat.service);
+                if (c == null || !c.ready()) {
+                    service.error("Not connected yet, so nothing was sent.");
+                    return;
+                }
+                List<Integer> next = new ArrayList<>(mine);
+                if (!next.remove(Integer.valueOf(choice))) {
+                    if (!poll.optBoolean("many")) next.clear();
+                    next.add(choice);
+                }
+                c.vote(chat, m, next);
+            });
+            box.addView(t, natural());
+        }
+        return box;
+    }
+
+    /** While "@" and the start of a name are being typed in a group, offers who matches. */
+    private void suggest(Store.Chat chat, EditText box, LinearLayout list) {
+        list.removeAllViews();
+        String before = box.getText().toString().substring(0, Math.max(0, box.getSelectionEnd()));
+        int at = before.lastIndexOf('@');
+        if (at < 0 || at > 0 && !Character.isWhitespace(before.charAt(at - 1))
+                || !chat.key.equals(service.membersOf)) return;
+        String typed = before.substring(at + 1).toLowerCase(java.util.Locale.ROOT);
+        int shown = 0;
+        for (String[] person : service.members) {
+            if (shown == 5) break;
+            if (!person[1].toLowerCase(java.util.Locale.ROOT).startsWith(typed)
+                    || person[1].equalsIgnoreCase(typed)) continue;
+            TextView t = look.label("@" + person[1], 15, look.text, false);
+            t.setMinHeight(look.dp(44));
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setPadding(look.dp(20), 0, look.dp(20), 0);
+            t.setBackgroundColor(look.card);
+            t.setOnClickListener(v -> {
+                mentions.add(person);
+                box.getText().replace(at, box.getSelectionEnd(), "@" + person[1] + " ");
+            });
+            list.addView(t, wide());
+            shown++;
+        }
+    }
+
     private void showMic(EditText box) {
         if (micButton == null || recorder != null) return;
         boolean empty = box.getText().toString().trim().isEmpty() && editing == null;
@@ -1537,6 +1710,19 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
+        if (request == 6) {
+            Uri shot = cameraShot;
+            cameraShot = null;
+            if (shot == null) return;
+            if (result != RESULT_OK || chatKey == null || service == null) {
+                getContentResolver().delete(shot, null, null);
+                return;
+            }
+            List<Uri> one = new ArrayList<>();
+            one.add(shot);
+            preview(chatKey, one);
+            return;
+        }
         if (request != 2 || result != RESULT_OK || data == null || chatKey == null || service == null) return;
         String key = chatKey;
         List<Uri> picked = new ArrayList<>();
@@ -1547,6 +1733,27 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         } else if (data.getData() != null) {
             picked.add(data.getData());
         }
+        preview(key, picked);
+    }
+
+    /** Hands off to the phone's camera app, so Gable needs no camera permission. */
+    private void takePhoto() {
+        android.content.ContentValues v = new android.content.ContentValues();
+        v.put(MediaStore.Images.Media.DISPLAY_NAME, "gable-" + System.currentTimeMillis() + ".jpg");
+        v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+        v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Gable");
+        cameraShot = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+        try {
+            startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                    .putExtra(MediaStore.EXTRA_OUTPUT, cameraShot)
+                    .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION), 6);
+        } catch (android.content.ActivityNotFoundException e) {
+            service.error("No camera app found");
+        }
+    }
+
+    /** Shows what is about to be sent, with room for a caption. */
+    private void preview(String key, List<Uri> picked) {
         List<Uri> good = new ArrayList<>();
         List<Boolean> videos = new ArrayList<>();
         LinearLayout previews = row(16, 12);
@@ -1587,17 +1794,27 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         strip.addView(previews);
         String what = good.size() > 1 ? "these " + good.size() + " items"
                 : videos.get(0) ? "this video" : "this photo";
+        EditText caption = look.field(good.size() > 1 ? "Add a caption to the first" : "Add a caption",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                        | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        caption.setMaxLines(3);
+        LinearLayout body = column();
+        body.addView(strip);
+        if (!chat.service.equals("SMS")) body.addView(caption, inset());
         new AlertDialog.Builder(this)
                 .setTitle("Send " + what + " to " + chat.title + "?")
-                .setView(strip)
+                .setView(body)
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Send", (d, w) -> {
-                    for (int i = 0; i < good.size(); i++) send(key, good.get(i), videos.get(i));
+                    for (int i = 0; i < good.size(); i++) {
+                        send(key, good.get(i), videos.get(i),
+                                i == 0 ? caption.getText().toString().trim() : "");
+                    }
                 })
                 .show();
     }
 
-    private void send(String key, Uri picked, boolean video) {
+    private void send(String key, Uri picked, boolean video, String caption) {
         ConnectorService current = service;
         if (current == null) return;
         Store.Chat chat = current.store.chat(key);
@@ -1614,7 +1831,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             new Thread(() -> {
                 try {
                     Video ready = Video.prepare(getApplicationContext(), picked, dir);
-                    runOnUiThread(() -> c.sendVideo(chat, ready));
+                    runOnUiThread(() -> c.sendVideo(chat, ready, caption));
                 } catch (IOException | RuntimeException e) {
                     runOnUiThread(() -> current.error("Could not prepare that video"));
                 }
@@ -1629,7 +1846,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             try (OutputStream out = new FileOutputStream(copy)) {
                 image.compress(Bitmap.CompressFormat.JPEG, 90, out);
             }
-            c.sendPhoto(chat, copy.getPath(), image.getWidth(), image.getHeight());
+            c.sendPhoto(chat, copy.getPath(), image.getWidth(), image.getHeight(), caption);
         } catch (IOException e) {
             current.error("Could not read that photo");
         }
@@ -1732,17 +1949,17 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         List<String> names = new ArrayList<>();
         if (service.whatsapp.ready()) {
             tags.add("WA");
-            names.add("WhatsApp");
+            names.add("Start a WhatsApp group");
         }
         if (service.telegram != null && service.telegram.ready()) {
             tags.add("TG");
-            names.add("Telegram");
+            names.add("Create a Telegram group");
         }
         if (tags.isEmpty()) {
             service.error("Not connected yet");
             return;
         }
-        new AlertDialog.Builder(this).setTitle("New group on\u2026")
+        new AlertDialog.Builder(this).setTitle("New group")
                 .setItems(names.toArray(new String[0]), (d, which) -> {
                     if (tags.get(which).equals("WA")) {
                         groupInWhatsApp();
@@ -1822,17 +2039,17 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         }
         if (picked == null) return;
         sheet.setPadding(look.dp(20), look.dp(16), look.dp(20), look.dp(16));
-        sheet.addView(look.label("Message " + picked.name + " on\u2026", 17, look.text, true));
+        sheet.addView(look.label("How do you want to reach " + picked.name + "?", 17, look.text, true));
         Contact c = picked;
         if (c.ids.containsKey("WA")) {
-            sheet.addView(look.button("WhatsApp", false, () -> {
+            sheet.addView(look.button("Send to their WhatsApp", false, () -> {
                 String key = service.store.ensure("WA", c.ids.get("WA"));
                 if (service.store.chat(key).title.isEmpty()) service.store.set(key, "title", c.name);
                 open(key);
             }), gap(wide(), 0, 10));
         }
         if (c.ids.containsKey("TG") && service.telegram != null) {
-            sheet.addView(look.button("Telegram", false,
+            sheet.addView(look.button("Send to their Telegram", false,
                     () -> service.telegram.startChat(c.ids.get("TG"))), gap(wide(), 0, 10));
         }
         sheet.addView(look.label("Only services this person is on are shown.", 13, look.muted, false),
@@ -1975,6 +2192,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         LinearLayout chatsCard = card(body);
         toggle(chatsCard, "Profile photos in chats", "photos", false);
         toggle(chatsCard, "Save photos to gallery", "save_photos", true);
+        toggle(chatsCard, "Link previews", "previews", true);
         settingRow(chatsCard, "Theme", new String[]{"Follow phone", "Light", "Dark"}[
                 getSharedPreferences("app", MODE_PRIVATE).getInt("theme", 0)], this::pickTheme);
 
@@ -2226,7 +2444,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         new AlertDialog.Builder(this).setTitle("Disappearing messages")
                 .setItems(new String[]{
                         "For everyone, in " + where + " (" + span(chat.expiry) + ")",
-                        "Only in Gable (" + span(chat.keep) + ")"}, (d, which) -> {
+                        "In Gable (" + (chat.keep == 0 ? "Same as chat" : span(chat.keep)) + ")"}, (d, which) -> {
                     if (which == 0) timerForEveryone(chat);
                     else timerHere(chat);
                 }).show();
@@ -2252,7 +2470,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     private void timerHere(Store.Chat chat) {
         int[] seconds = {0, 86400, 7 * 86400, 30 * 86400};
-        String[] names = {"Keep everything", "Keep 1 day", "Keep 7 days", "Keep 30 days"};
+        String[] names = {"Same as chat", "Keep 1 day", "Keep 7 days", "Keep 30 days"};
         new AlertDialog.Builder(this).setTitle("Gable removes older messages")
                 .setItems(names, (d, which) -> {
                     Runnable apply = () -> {

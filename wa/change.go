@@ -39,6 +39,8 @@ func change(c *whatsmeow.Client, evt *events.Message, chat types.JID, msg *waE2E
 			edit["text"] = text
 			emit(edit)
 		}
+	case waE2E.ProtocolMessage_LIMIT_SHARING:
+		emit(m{"t": "privacy", "id": chat.String(), "on": p.GetLimitSharing().GetSharingLimited()})
 	case waE2E.ProtocolMessage_EPHEMERAL_SETTING:
 		emit(m{"t": "expiry", "id": chat.String(), "seconds": p.GetEphemeralExpiration()})
 	}

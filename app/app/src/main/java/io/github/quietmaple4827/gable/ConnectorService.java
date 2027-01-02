@@ -359,7 +359,17 @@ public class ConnectorService extends Service {
     }
 
     /** Removes a chat from Gable only. */
+    /** Who is in the group on screen, so they can be mentioned. */
+    String membersOf;
+    java.util.List<String[]> members = new java.util.ArrayList<>();
+
+    void members(String key, java.util.List<String[]> people) {
+        membersOf = key;
+        members = people;
+    }
+
     void deleteHere(String key) {
+        getSharedPreferences("drafts", MODE_PRIVATE).edit().remove(key).apply();
         store.clear(key, System.currentTimeMillis() / 1000 + clockOffset);
         dismiss(key);
         changed();
@@ -370,6 +380,7 @@ public class ConnectorService extends Service {
         for (Store.Chat chat : store.chats()) {
             if (!chat.service.equals(tag)) continue;
             dismiss(chat.key);
+            getSharedPreferences("drafts", MODE_PRIVATE).edit().remove(chat.key).apply();
             Avatars.file(this, chat.key).delete();
         }
         store.forget(tag);

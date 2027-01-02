@@ -279,6 +279,12 @@ func handleMessage(c *whatsmeow.Client, evt *events.Message, live bool) {
 	if reaction(c, evt, chat) {
 		return
 	}
+	if vote(c, evt, chat) {
+		return
+	}
+	if limit := evt.Message.GetMessageContextInfo().GetLimitSharing(); limit != nil {
+		emit(m{"t": "privacy", "id": chat.String(), "on": limit.GetSharingLimited()})
+	}
 	text := textOf(evt.Message)
 	if evt.IsBotForwarded {
 		text = "[Meta AI content, not shown]"
@@ -312,9 +318,10 @@ func handleMessage(c *whatsmeow.Client, evt *events.Message, live bool) {
 	if voice != nil {
 		text = ""
 	}
+	text = mentionNames(c, evt.Message, text)
 	emit(m{"t": "msg", "id": chat.String(), "mid": info.ID, "name": chatName, "group": info.IsGroup,
 		"sender": info.Sender.ToNonAD().String(), "senderName": senderName, "out": info.IsFromMe,
-		"ts": info.Timestamp.Unix(), "text": text, "photo": img != nil, "video": video != nil, "voice": voice != nil, "live": live,
+		"ts": info.Timestamp.Unix(), "text": text, "photo": img != nil, "video": video != nil, "voice": voice != nil, "live": live, "extra": extraOf(evt.Message),
 		"reply": replyOf(evt.Message), "replyId": replyIDOf(evt.Message), "expiry": expiryOf(evt.Message), "muted": muted(c, chat)})
 
 	if live && video != nil && !info.IsFromMe && !evt.IsViewOnce && !evt.IsEphemeral &&
@@ -513,7 +520,7 @@ func SendText(chat, text string, expiry int) {
 }
 
 // SendPhoto uploads and sends a JPEG file.
-func SendPhoto(chat, path string, width, height, expiry int) {
+func SendPhoto(chat, path string, width, height, expiry int, caption string) {
 	c := current()
 	go func() {
 		data, err := os.ReadFile(path)
@@ -531,8 +538,8 @@ func SendPhoto(chat, path string, width, height, expiry int) {
 			Mimetype: proto.String("image/jpeg"), FileEncSHA256: up.FileEncSHA256,
 			FileSHA256: up.FileSHA256, FileLength: &up.FileLength,
 			Width: proto.Uint32(uint32(width)), Height: proto.Uint32(uint32(height)),
-			ContextInfo: timer(expiry),
-		}}, "", path, expiry)
+			Caption: proto.String(caption), ContextInfo: timer(expiry),
+		}}, caption, path, expiry)
 	}()
 }
 

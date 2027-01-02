@@ -118,13 +118,57 @@ final class TelegramConnector implements Connector {
                 obj("inputMessageText", "text", obj("formattedText", "text", text))));
     }
 
-    public void sendPhoto(Store.Chat chat, String path, int width, int height) {
+    public void sendPhoto(Store.Chat chat, String path, int width, int height, String caption) {
         send(obj("sendMessage", "chat_id", Long.parseLong(chat.id), "input_message_content",
                 obj("inputMessagePhoto", "photo", obj("inputPhoto",
                         "photo", obj("inputFileLocal", "path", path),
-                        "width", width, "height", height))));
+                        "width", width, "height", height),
+                        "caption", obj("formattedText", "text", caption))));
     }
 
+    public void sendMention(Store.Chat chat, String text, java.util.List<String[]> people) {
+        JSONArray entities = new JSONArray();
+        for (String[] person : people) {
+            String tag = "@" + person[1];
+            // Telegram counts in UTF-16, as Java's strings do.
+            int at = text.indexOf(tag);
+            if (at >= 0) {
+                entities.put(obj("textEntity", "offset", at, "length", tag.length(), "type",
+                        obj("textEntityTypeMentionName", "user_id", Long.parseLong(person[0]))));
+            }
+        }
+        send(obj("sendMessage", "chat_id", Long.parseLong(chat.id), "input_message_content",
+                obj("inputMessageText", "text",
+                        obj("formattedText", "text", text, "entities", entities))));
+    }
+
+    @Override
+    public void requestMembers(Store.Chat chat) {
+        send(obj("searchChatMembers", "chat_id", Long.parseLong(chat.id), "query", "", "limit", 100,
+                "filter", null, "@extra", "members:" + chat.key));
+    }
+
+    @Override
+    public void vote(Store.Chat chat, Store.Message poll, java.util.List<Integer> choices) {
+        send(obj("setPollAnswer", "chat_id", Long.parseLong(chat.id), "message_id", poll.order,
+                "option_ids", new JSONArray(choices)));
+    }
+
+    private static String pollExtra(JSONObject poll) throws JSONException {
+        JSONArray options = poll.getJSONArray("options");
+        JSONArray names = new JSONArray(), counts = new JSONArray(), mine = new JSONArray();
+        for (int i = 0; i < options.length(); i++) {
+            JSONObject option = options.getJSONObject(i);
+            names.put(option.getJSONObject("text").getString("text"));
+            counts.put(option.optInt("voter_count"));
+            if (option.optBoolean("is_chosen")) mine.put(i);
+        }
+        return new JSONObject().put("poll", new JSONObject().put("options", names)
+                .put("counts", counts).put("mine", mine)
+                .put("many", poll.optBoolean("allows_multiple_answers"))).toString();
+    }
+
+    @Override
     public void sendVoice(Store.Chat chat, String path, int seconds) {
         send(obj("sendMessage", "chat_id", Long.parseLong(chat.id), "input_message_content",
                 obj("inputMessageVoiceNote", "voice_note", obj("inputVoiceNote",
@@ -132,7 +176,7 @@ final class TelegramConnector implements Connector {
     }
 
     @Override
-    public void sendVideo(Store.Chat chat, Video v) {
+    public void sendVideo(Store.Chat chat, Video v, String caption) {
         JSONObject video = obj("inputVideo", "video", obj("inputFileLocal", "path", v.path),
                 "duration", v.seconds, "width", v.width, "height", v.height,
                 "supports_streaming", true);
@@ -146,7 +190,8 @@ final class TelegramConnector implements Connector {
             throw new IllegalStateException(e);
         }
         send(obj("sendMessage", "chat_id", Long.parseLong(chat.id), "input_message_content",
-                obj("inputMessageVideo", "video", video)));
+                obj("inputMessageVideo", "video", video,
+                        "caption", obj("formattedText", "text", caption))));
     }
 
     public void react(Store.Chat chat, Store.Message m, String emoji) {
@@ -392,6 +437,10 @@ final class TelegramConnector implements Connector {
                     service.error("Telegram could not send: " + o.getJSONObject("error").optString("message"));
                     break;
                 case "updateMessageContent":
+                    if (o.getJSONObject("new_content").getString("@type").equals("messagePoll")) {
+                        store.setExtra(chatKey(o.getLong("chat_id")), String.valueOf(o.getLong("message_id")),
+                                pollExtra(o.getJSONObject("new_content").getJSONObject("poll")));
+                    }
                     if (o.getJSONObject("new_content").getString("@type").equals("messageText")) {
                         store.setText(chatKey(o.getLong("chat_id")), String.valueOf(o.getLong("message_id")),
                                 o.getJSONObject("new_content").getJSONObject("text").getString("text"));
@@ -409,6 +458,18 @@ final class TelegramConnector implements Connector {
                 case "updateFile":
                     onFile(o.getJSONObject("file"));
                     break;
+                case "chatMembers": {
+                    if (!extra.startsWith("members:")) break;
+                    JSONArray found = o.getJSONArray("members");
+                    java.util.List<String[]> people = new java.util.ArrayList<>();
+                    for (int i = 0; i < found.length(); i++) {
+                        long user = found.getJSONObject(i).getJSONObject("member_id").optLong("user_id");
+                        String name = users.get(user);
+                        if (name != null) people.add(new String[]{String.valueOf(user), name});
+                    }
+                    service.members(extra.substring("members:".length()), people);
+                    break;
+                }
                 case "messages": {
                     JSONArray list = o.getJSONArray("messages");
                     long oldest = 0;
@@ -546,8 +607,19 @@ final class TelegramConnector implements Connector {
         message.date = m.optLong("date");
         message.order = m.getLong("id");
         message.out = m.optBoolean("is_outgoing");
-        if (type.equals("messageText")) {
+        if (type.equals("messagePoll")) {
+            JSONObject poll = content.getJSONObject("poll");
+            message.text = "Poll: " + poll.getJSONObject("question").getString("text");
+            message.extra = pollExtra(poll);
+        } else if (type.equals("messageText")) {
             message.text = content.getJSONObject("text").getString("text");
+            JSONObject link = content.optJSONObject("link_preview");
+            if (link != null && !link.optString("title").isEmpty()) {
+                JSONObject about = link.optJSONObject("description");
+                message.extra = new JSONObject().put("link", new JSONObject()
+                        .put("title", link.getString("title"))
+                        .put("about", about == null ? "" : about.optString("text"))).toString();
+            }
         } else if (type.equals("messagePhoto")) {
             message.text = content.getJSONObject("caption").optString("text");
             message.photo = "";
@@ -604,6 +676,7 @@ final class TelegramConnector implements Connector {
                 : isType(m, "messageCall") ? callText(content, false)
                 : isType(m, "messageContact") ? contactText(content)
                 : isType(m, "messageVoiceNote") ? "Voice message"
+                : isType(m, "messagePoll") ? "Poll"
                 : isType(m, "messageContactRegistered") ? "Joined Telegram" : "[not supported yet]";
         service.incoming(chatKey(m.getLong("chat_id")), text, m.optLong("date"));
     }

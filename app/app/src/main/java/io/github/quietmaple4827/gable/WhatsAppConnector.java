@@ -49,17 +49,44 @@ final class WhatsAppConnector implements Connector {
         Wa.sendText(chat.id, text, chat.expiry);
     }
 
-    public void sendPhoto(Store.Chat chat, String path, int width, int height) {
-        Wa.sendPhoto(chat.id, path, width, height, chat.expiry);
+    public void sendPhoto(Store.Chat chat, String path, int width, int height, String caption) {
+        Wa.sendPhoto(chat.id, path, width, height, chat.expiry, caption);
     }
 
+    public void sendMention(Store.Chat chat, String text, List<String[]> people) {
+        StringBuilder who = new StringBuilder();
+        for (String[] person : people) {
+            String id = person[0];
+            text = text.replace("@" + person[1], "@" + id.substring(0, id.indexOf('@')));
+            who.append(id).append(' ');
+        }
+        Wa.sendMention(chat.id, text, who.toString(), chat.expiry);
+    }
+
+    @Override
+    public void requestMembers(Store.Chat chat) {
+        Wa.members(chat.id);
+    }
+
+    @Override
+    public void vote(Store.Chat chat, Store.Message poll, List<Integer> choices) {
+        org.json.JSONArray names = Store.pollOf(poll.extra).optJSONArray("options");
+        StringBuilder chosen = new StringBuilder();
+        for (int i : choices) {
+            if (chosen.length() > 0) chosen.append('\n');
+            chosen.append(names.optString(i));
+        }
+        Wa.vote(chat.id, poll.mid, poll.senderId, poll.out, chosen.toString());
+    }
+
+    @Override
     public void sendVoice(Store.Chat chat, String path, int seconds) {
         Wa.sendVoice(chat.id, path, seconds, chat.expiry);
     }
 
     @Override
-    public void sendVideo(Store.Chat chat, Video v) {
-        Wa.sendVideo(chat.id, v.path, v.thumbPath, v.width, v.height, v.seconds, chat.expiry);
+    public void sendVideo(Store.Chat chat, Video v, String caption) {
+        Wa.sendVideo(chat.id, v.path, v.thumbPath, v.width, v.height, v.seconds, chat.expiry, caption);
     }
 
     public void react(Store.Chat chat, Store.Message m, String emoji) {
@@ -192,6 +219,24 @@ final class WhatsAppConnector implements Connector {
                     store.set(store.ensure(tag(), o.getString("id")), "archived",
                             o.getBoolean("archived") ? 1 : 0);
                     break;
+                case "vote":
+                    store.vote(Store.key(tag(), o.getString("id")), o.getString("mid"),
+                            o.getString("voter"), o.getString("choices"));
+                    break;
+                case "privacy":
+                    store.set(store.ensure(tag(), o.getString("id")), "privacy",
+                            o.getBoolean("on") ? 1 : 2);
+                    break;
+                case "members": {
+                    org.json.JSONArray list = o.getJSONArray("list");
+                    List<String[]> people = new java.util.ArrayList<>();
+                    for (int i = 0; i < list.length(); i++) {
+                        JSONObject p = list.getJSONObject(i);
+                        people.add(new String[]{p.getString("id"), p.getString("name")});
+                    }
+                    service.members(Store.key(tag(), o.getString("id")), people);
+                    break;
+                }
                 case "reaction":
                     store.react(Store.key(tag(), o.getString("id")), o.getString("mid"),
                             o.getString("sender"), o.getString("emoji"), 1, o.getBoolean("mine"));
@@ -276,6 +321,8 @@ final class WhatsAppConnector implements Connector {
         m.text = o.getString("text");
         m.reply = o.optString("reply");
         m.replyId = o.optString("replyId");
+        JSONObject extra = o.optJSONObject("extra");
+        if (extra != null) m.extra = extra.toString();
         boolean seen = store.has(key, m.mid);
         m.video = o.optBoolean("video");
         m.voice = o.optBoolean("voice");

@@ -1,18 +1,78 @@
 {
   "repo": {
-    "timestamp": 1798842705000
+    "timestamp": 1798903984000
   },
   "packages": {
     "io.github.quietmaple4827.gable": {
       "metadata": {
-        "lastUpdated": 1798842704000,
+        "added": 1798756532000,
+        "lastUpdated": 1798903983000,
         "description": {
           "en-US": "All your chats, under one roof.\n\nOne chat list for WhatsApp and Telegram. Free, with no paywalls and no ads. It works entirely on your phone: there is no Gable computer in between, nothing tracks you, and no Google services are used.\n\nText, photos and videos, groups and notifications. The official apps stay installed for calls.\n\nGable Chat is an unofficial client, not affiliated with WhatsApp or Telegram. WhatsApp can ban a number for using unofficial apps.\n"
         }
       },
       "versions": {
+        "fec61c259f1e3216a7e1a91ebfa922810a1e5f7f6950dbeddecea9ea1a279ea3": {
+          "added": 1798903983000,
+          "file": {
+            "name": "/io.github.quietmaple4827.gable_22.apk",
+            "sha256": "fec61c259f1e3216a7e1a91ebfa922810a1e5f7f6950dbeddecea9ea1a279ea3",
+            "size": 34908110
+          },
+          "manifest": {
+            "nativecode": [
+              "arm64-v8a"
+            ],
+            "versionName": "3.0",
+            "versionCode": 22,
+            "usesSdk": {
+              "minSdkVersion": 34,
+              "targetSdkVersion": 37
+            },
+            "signer": {
+              "sha256": [
+                "bf768b88d4e65bb58e9b6f5c9f3baa2d8872065b34230cff733b480d94f1c4ac"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.RECORD_AUDIO"
+              },
+              {
+                "name": "android.permission.WAKE_LOCK"
+              },
+              {
+                "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.USE_BIOMETRIC"
+              },
+              {
+                "name": "android.permission.READ_CONTACTS"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"
+              },
+              {
+                "name": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+              },
+              {
+                "name": "android.permission.RECEIVE_BOOT_COMPLETED"
+              }
+            ]
+          }
+        },
         "e3249b61079611fad84c14d58b180cacfe60b4ae86445da1b12b9dd5e18de81f": {
-          "added": 1798842704000,
+          "added": 1798860704000,
           "file": {
             "name": "/io.github.quietmaple4827.gable_21.apk",
             "sha256": "e3249b61079611fad84c14d58b180cacfe60b4ae86445da1b12b9dd5e18de81f",
@@ -71,7 +131,7 @@
           }
         },
         "e4b51e53220cab41e5da3386be2582c0744fc697a0a67b62ef30086767caad91": {
-          "added": 1798764746000,
+          "added": 1798782746000,
           "file": {
             "name": "/io.github.quietmaple4827.gable_20.apk",
             "sha256": "e4b51e53220cab41e5da3386be2582c0744fc697a0a67b62ef30086767caad91",
@@ -127,7 +187,7 @@
           }
         },
         "6f28a2e9630c53c4676cb05b041266dc0ff147a3a652c14a24ebe19e83c6ee7f": {
-          "added": 1798764390000,
+          "added": 1798782390000,
           "file": {
             "name": "/io.github.quietmaple4827.gable_19.apk",
             "sha256": "6f28a2e9630c53c4676cb05b041266dc0ff147a3a652c14a24ebe19e83c6ee7f",
@@ -183,7 +243,7 @@
           }
         },
         "e539105e20039eafb825343138f5cd2de753f4233b86e6b43044ba4364f49419": {
-          "added": 1798760879000,
+          "added": 1798778879000,
           "file": {
             "name": "/io.github.quietmaple4827.gable_18.apk",
             "sha256": "e539105e20039eafb825343138f5cd2de753f4233b86e6b43044ba4364f49419",
@@ -239,7 +299,7 @@
           }
         },
         "bab8b35b81b6027294044320438aeb527647e61fd9a7207c093f99d3ac5384c5": {
-          "added": 1798754676000,
+          "added": 1798772676000,
           "file": {
             "name": "/io.github.quietmaple4827.gable_17.apk",
             "sha256": "bab8b35b81b6027294044320438aeb527647e61fd9a7207c093f99d3ac5384c5",
@@ -295,7 +355,7 @@
           }
         },
         "9db11c4b2ed43d06599456faaf97c29e652befebfb79698a0033cc40c9375b05": {
-          "added": 1798754165000,
+          "added": 1798772165000,
           "file": {
             "name": "/io.github.quietmaple4827.gable_16.apk",
             "sha256": "9db11c4b2ed43d06599456faaf97c29e652befebfb79698a0033cc40c9375b05",
@@ -351,7 +411,7 @@
           }
         },
         "3d7951b623e752ce662088980b993453082cbe8ca38cfd0b2197ebbf5357b7f9": {
-          "added": 1798753816000,
+          "added": 1798771816000,
           "file": {
             "name": "/io.github.quietmaple4827.gable_15.apk",
             "sha256": "3d7951b623e752ce662088980b993453082cbe8ca38cfd0b2197ebbf5357b7f9",
@@ -407,7 +467,7 @@
           }
         },
         "a54ec867d59553ae03cd7ec24a85ef9bde5727fb473eea54c67ebe6c614b233c": {
-          "added": 1798750704000,
+          "added": 1798768704000,
           "file": {
             "name": "/io.github.quietmaple4827.gable_14.apk",
             "sha256": "a54ec867d59553ae03cd7ec24a85ef9bde5727fb473eea54c67ebe6c614b233c",
@@ -463,7 +523,7 @@
           }
         },
         "f3c3f59bf49ea46b421e839e2f9edbcd1faf5db37262edd80b417893f5f04222": {
-          "added": 1798749865000,
+          "added": 1798767865000,
           "file": {
             "name": "/io.github.quietmaple4827.gable_13.apk",
             "sha256": "f3c3f59bf49ea46b421e839e2f9edbcd1faf5db37262edd80b417893f5f04222",
@@ -517,6 +577,36 @@
               }
             ]
           }
+        },
+        "8216c1734b6ba6b62930beaa7cef6ca9e17eeb1f4f5bc3b749d84767c638c9ef": {
+          "added": 1798766904000
+        },
+        "87c555b07567de4881024c5c63dda53803365c9481cd14a3289e44d74f31a19c": {
+          "added": 1798764774000
+        },
+        "a6aa778358f4ab674a4a044998c85b094e78a83aa8597b69e17b6e355d535537": {
+          "added": 1798763352000
+        },
+        "663245aae7a95b9e0f30c1f89140058cf7b4a68d952a0253ad46db6222ee76d2": {
+          "added": 1798761040000
+        },
+        "09b7fc7eccc4c15126017c16fddefdb580189551f27cd27801cb61e072b44ceb": {
+          "added": 1798759592000
+        },
+        "c435ad81c75e51894ed3ffafc2cc4bc19118bba06404069d1f94ee80462f1ff0": {
+          "added": 1798759068000
+        },
+        "3f011f1e6ba5023386103639994c36f96a36fa6c9f5a98940b98aa4c0f2fc367": {
+          "added": 1798757663000
+        },
+        "9000291e2ac56a93e210070100c81ffb6174741c374075c0b0966ad770f6681b": {
+          "added": 1798757100000
+        },
+        "eaa6ea5849100ec6ffd8a1a8f70c84ab5447ff5ab6933a41366e821379e8bb33": {
+          "added": 1798756896000
+        },
+        "6c7bd6ac4cae7ccc9651266a6240631702ea441952019b7d5e014a03ce496ca5": {
+          "added": 1798756532000
         }
       }
     }

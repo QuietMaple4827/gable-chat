@@ -35,7 +35,7 @@ func downloadVideo(c *whatsmeow.Client, v *waE2E.VideoMessage, chat, id, path st
 }
 
 // SendVideo uploads and sends an MP4 file with its preview picture.
-func SendVideo(chat, path, thumbPath string, width, height, seconds, expiry int) {
+func SendVideo(chat, path, thumbPath string, width, height, seconds, expiry int, caption string) {
 	c := current()
 	go func() {
 		data, err := os.ReadFile(path)
@@ -55,7 +55,7 @@ func SendVideo(chat, path, thumbPath string, width, height, seconds, expiry int)
 			FileSHA256: up.FileSHA256, FileLength: &up.FileLength,
 			Width: proto.Uint32(uint32(width)), Height: proto.Uint32(uint32(height)),
 			Seconds: proto.Uint32(uint32(seconds)), JPEGThumbnail: thumb,
-			ContextInfo: timer(expiry),
-		}}, "", path, expiry)
+			ContextInfo: timer(expiry), Caption: proto.String(caption),
+		}}, caption, path, expiry)
 	}()
 }

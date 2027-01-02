@@ -221,8 +221,11 @@ final class SmsConnector implements Connector {
         service.error("SMS in Gable is text only for now.");
     }
 
-    @Override public void sendPhoto(Store.Chat c, String path, int width, int height) { textOnly(); }
-    @Override public void sendVideo(Store.Chat c, Video video) { textOnly(); }
+    @Override public void sendPhoto(Store.Chat c, String path, int width, int height, String caption) { textOnly(); }
+    @Override public void sendVideo(Store.Chat c, Video video, String caption) { textOnly(); }
+    @Override public void sendMention(Store.Chat c, String text, List<String[]> people) { sendText(c, text); }
+    @Override public void requestMembers(Store.Chat c) { }
+    @Override public void vote(Store.Chat c, Store.Message poll, List<Integer> choices) { }
     @Override public void sendVoice(Store.Chat c, String path, int seconds) { textOnly(); }
     @Override public void react(Store.Chat c, Store.Message m, String emoji) { textOnly(); }
     @Override public void deleteForEveryone(Store.Chat c, Store.Message m) { textOnly(); }

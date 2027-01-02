@@ -9,8 +9,14 @@ interface Connector {
     String name();
     boolean ready();
     void sendText(Store.Chat chat, String text);
-    void sendPhoto(Store.Chat chat, String path, int width, int height);
-    void sendVideo(Store.Chat chat, Video video);
+    void sendPhoto(Store.Chat chat, String path, int width, int height, String caption);
+    void sendVideo(Store.Chat chat, Video video, String caption);
+    /** Sends text naming people in a group: each is {id, name}, and the text holds "@name". */
+    void sendMention(Store.Chat chat, String text, List<String[]> people);
+    /** Asks who is in a group; the answer arrives through ConnectorService.members. */
+    void requestMembers(Store.Chat chat);
+    /** Sets your choices on a poll, all of them at once. */
+    void vote(Store.Chat chat, Store.Message poll, List<Integer> choices);
     /** Sends a voice note, an Ogg Opus file recorded here. */
     void sendVoice(Store.Chat chat, String path, int seconds);
     /** Puts an emoji on a message; an empty one takes yours off. */

@@ -15,6 +15,8 @@ func quoteOf(msg *waE2E.Message) *waE2E.ContextInfo {
 		info = msg.GetExtendedTextMessage().GetContextInfo()
 	case msg.GetAudioMessage() != nil:
 		info = msg.GetAudioMessage().GetContextInfo()
+	case pollOf(msg) != nil:
+		info = pollOf(msg).GetContextInfo()
 	case msg.GetImageMessage() != nil:
 		info = msg.GetImageMessage().GetContextInfo()
 	case videoOf(msg) != nil:

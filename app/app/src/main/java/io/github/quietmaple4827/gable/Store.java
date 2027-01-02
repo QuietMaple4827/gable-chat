@@ -18,12 +18,16 @@ final class Store extends SQLiteOpenHelper {
         int unread, expiry;
         /** Gable's own timer: how long it keeps this chat's messages, in seconds; 0 is for good. */
         int keep;
+        /** WhatsApp's Advanced Chat Privacy: 0 unknown, 1 on, 2 off. */
+        int privacy;
     }
 
     static final class Message {
         String mid, senderId, sender, text, photo;
         /** The quoted message's ID, where known. */
         String replyId;
+        /** A poll or a link preview, as JSON; null for neither. */
+        String extra;
         long date, order;
         boolean out, video, voice;
         /** What to show under the message, and the emoji you put there ("" if none). */
@@ -33,7 +37,7 @@ final class Store extends SQLiteOpenHelper {
     }
 
     Store(Context context) {
-        super(context, "messages.db", null, 11);
+        super(context, "messages.db", null, 12);
     }
 
     @Override
@@ -51,6 +55,7 @@ final class Store extends SQLiteOpenHelper {
         addBlocked(db);
         addKeep(db);
         addReplyId(db);
+        addExtra(db);
     }
 
     @Override
@@ -65,6 +70,7 @@ final class Store extends SQLiteOpenHelper {
         if (from < 9) addBlocked(db);
         if (from < 10) addKeep(db);
         if (from < 11) addReplyId(db);
+        if (from < 12) addExtra(db);
     }
 
     /** Set from Gable itself; "muted" belongs to the service and gets overwritten. */
@@ -75,6 +81,50 @@ final class Store extends SQLiteOpenHelper {
 
     private static void addBlocked(SQLiteDatabase db) {
         db.execSQL("ALTER TABLE chats ADD COLUMN blocked INTEGER DEFAULT 0");
+    }
+
+    private static void addExtra(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE messages ADD COLUMN extra TEXT");
+        db.execSQL("ALTER TABLE chats ADD COLUMN privacy INTEGER DEFAULT 0");
+        db.execSQL("CREATE TABLE votes(chat TEXT, mid TEXT, voter TEXT, choices TEXT,"
+                + " PRIMARY KEY(chat, mid, voter))");
+    }
+
+    static org.json.JSONObject pollOf(String extra) {
+        return part(extra, "poll");
+    }
+
+    static org.json.JSONObject part(String extra, String name) {
+        try {
+            return extra == null ? null : new org.json.JSONObject(extra).optJSONObject(name);
+        } catch (org.json.JSONException e) {
+            return null;
+        }
+    }
+
+    void setExtra(String chat, String mid, String extra) {
+        getWritableDatabase().execSQL("UPDATE messages SET extra=? WHERE chat=? AND mid=?",
+                new Object[]{extra, chat, mid});
+    }
+
+    /** One person's choices on a WhatsApp poll, replacing any they made before. */
+    void vote(String chat, String mid, String voter, String choices) {
+        ContentValues v = new ContentValues();
+        v.put("chat", chat);
+        v.put("mid", mid);
+        v.put("voter", voter);
+        v.put("choices", choices);
+        getWritableDatabase().insertWithOnConflict("votes", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    /** Each voter's choices on one poll, by voter; "me" is you. */
+    java.util.Map<String, String> votes(String chat, String mid) {
+        java.util.Map<String, String> all = new java.util.HashMap<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT voter, choices FROM votes WHERE chat=? AND mid=?", new String[]{chat, mid})) {
+            while (c.moveToNext()) all.put(c.getString(0), c.getString(1));
+        }
+        return all;
     }
 
     private static void addReplyId(SQLiteDatabase db) {
@@ -179,6 +229,8 @@ final class Store extends SQLiteOpenHelper {
     private void tidy() {
         getWritableDatabase().execSQL("DELETE FROM reactions WHERE NOT EXISTS (SELECT 1 FROM messages"
                 + " WHERE messages.chat=reactions.chat AND messages.mid=reactions.mid)");
+        getWritableDatabase().execSQL("DELETE FROM votes WHERE NOT EXISTS (SELECT 1 FROM messages"
+                + " WHERE messages.chat=votes.chat AND messages.mid=votes.mid)");
     }
 
     private void addReactions(String chat, Message m) {
@@ -267,6 +319,7 @@ final class Store extends SQLiteOpenHelper {
         if (!m.reply.isEmpty()) v.put("reply", m.reply);
         if (m.replyId != null && !m.replyId.isEmpty()) v.put("reply_id", m.replyId);
         if (m.photo != null) v.put("photo", m.photo);
+        if (m.extra != null) v.put("extra", m.extra);
         SQLiteDatabase db = getWritableDatabase();
         if (db.update("messages", v, "chat=? AND mid=?", new String[]{chat, m.mid}) == 0) {
             v.put("chat", chat);
@@ -361,7 +414,7 @@ final class Store extends SQLiteOpenHelper {
 
     private static final String CHATS = "SELECT c.key, c.service, c.id, c.title, c.is_group, c.unread,"
             + " c.expiry, c.muted, m.date,"
-            + " CASE WHEN m.photo IS NOT NULL AND m.text='' THEN CASE m.video WHEN 2 THEN 'Voice message' WHEN 1 THEN 'Video' ELSE 'Photo' END ELSE m.text END, m.sender, m.out, c.archived, c.pinned, c.quiet, c.keep"
+            + " CASE WHEN m.photo IS NOT NULL AND m.text='' THEN CASE m.video WHEN 2 THEN 'Voice message' WHEN 1 THEN 'Video' ELSE 'Photo' END ELSE m.text END, m.sender, m.out, c.archived, c.pinned, c.quiet, c.keep, c.privacy"
             + " FROM chats c LEFT JOIN messages m ON m.rowid ="
             + " (SELECT rowid FROM messages WHERE chat=c.key ORDER BY date DESC, seq DESC LIMIT 1)";
 
@@ -379,6 +432,7 @@ final class Store extends SQLiteOpenHelper {
         chat.pinned = c.getInt(13) != 0;
         chat.quiet = c.getInt(14) != 0;
         chat.keep = c.getInt(15);
+        chat.privacy = c.getInt(16);
         chat.lastDate = c.getLong(8);
         String text = c.getString(9);
         if (text == null) text = "";
@@ -436,7 +490,7 @@ final class Store extends SQLiteOpenHelper {
     List<Message> messages(String chat) {
         List<Message> list = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery("SELECT * FROM (SELECT mid, date, seq, out,"
-                + " sender_id, sender, text, photo, video, reply, reply_id FROM messages WHERE chat=?"
+                + " sender_id, sender, text, photo, video, reply, reply_id, extra FROM messages WHERE chat=?"
                 + " ORDER BY date DESC, seq DESC LIMIT 300) ORDER BY date, seq", new String[]{chat})) {
             while (c.moveToNext()) {
                 Message m = new Message();
@@ -452,6 +506,7 @@ final class Store extends SQLiteOpenHelper {
                 m.voice = c.getInt(8) == 2;
                 m.reply = c.isNull(9) ? "" : c.getString(9);
                 m.replyId = c.getString(10);
+                m.extra = c.getString(11);
                 addReactions(chat, m);
                 list.add(m);
             }
