@@ -248,6 +248,13 @@ public class ConnectorService extends Service {
         String digits = phone.replaceAll("[^0-9]", "");
         String key = digits.isEmpty() ? tag + ":" + id : digits;
         Contact c = contacts.get(key);
+        if (c == null && digits.length() >= 9) {
+            // The phone book often leaves out the country code.
+            String end = digits.substring(digits.length() - 9);
+            for (Contact other : contacts.values()) {
+                if (other.phone.endsWith(end)) c = other;
+            }
+        }
         if (c == null) {
             c = new Contact();
             c.phone = digits;
@@ -261,6 +268,7 @@ public class ConnectorService extends Service {
     void requestContacts() {
         if (telegram != null) telegram.requestContacts();
         whatsapp.requestContacts();
+        sms.requestContacts();
     }
 
     private PendingIntent openApp(String extra, String value) {

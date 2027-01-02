@@ -14,7 +14,7 @@
       }
     },
     "address": "https://quietmaple4827.github.io/gable-chat/fdroid/repo",
-    "timestamp": 1798903984000
+    "timestamp": 1798909152000
   },
   "packages": {
     "io.github.quietmaple4827.gable": {
@@ -23,7 +23,7 @@
         "categories": [
           "Internet"
         ],
-        "lastUpdated": 1798903983000,
+        "lastUpdated": 1798909152000,
         "license": "GPL-3.0-only",
         "sourceCode": "https://github.com/QuietMaple4827/gable-chat",
         "webSite": "https://quietmaple4827.github.io/gable-chat/",
@@ -46,6 +46,71 @@
         "preferredSigner": "bf768b88d4e65bb58e9b6f5c9f3baa2d8872065b34230cff733b480d94f1c4ac"
       },
       "versions": {
+        "b24ea4c65323153abbb888b53b8768acf753125d4bd140b2704f351bb3b12dca": {
+          "added": 1798909152000,
+          "file": {
+            "name": "/io.github.quietmaple4827.gable_23.apk",
+            "sha256": "b24ea4c65323153abbb888b53b8768acf753125d4bd140b2704f351bb3b12dca",
+            "size": 34924494
+          },
+          "manifest": {
+            "nativecode": [
+              "arm64-v8a"
+            ],
+            "versionName": "3.1",
+            "versionCode": 23,
+            "usesSdk": {
+              "minSdkVersion": 34,
+              "targetSdkVersion": 37
+            },
+            "signer": {
+              "sha256": [
+                "bf768b88d4e65bb58e9b6f5c9f3baa2d8872065b34230cff733b480d94f1c4ac"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.RECORD_AUDIO"
+              },
+              {
+                "name": "android.permission.WAKE_LOCK"
+              },
+              {
+                "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.USE_BIOMETRIC"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"
+              },
+              {
+                "name": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+              },
+              {
+                "name": "android.permission.RECEIVE_BOOT_COMPLETED"
+              },
+              {
+                "name": "android.permission.READ_SMS"
+              },
+              {
+                "name": "android.permission.SEND_SMS"
+              },
+              {
+                "name": "android.permission.READ_CONTACTS"
+              }
+            ]
+          }
+        },
         "fec61c259f1e3216a7e1a91ebfa922810a1e5f7f6950dbeddecea9ea1a279ea3": {
           "added": 1798903983000,
           "file": {

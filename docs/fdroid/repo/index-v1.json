@@ -1,6 +1,6 @@
 {
   "repo": {
-    "timestamp": 1798903984000,
+    "timestamp": 1798909152000,
     "version": 20002,
     "name": "Gable Chat",
     "icon": "icon.png",
@@ -16,14 +16,14 @@
       "categories": [
         "Internet"
       ],
-      "suggestedVersionCode": "22",
+      "suggestedVersionCode": "23",
       "license": "GPL-3.0-only",
       "name": "Gable Chat",
       "sourceCode": "https://github.com/QuietMaple4827/gable-chat",
       "webSite": "https://quietmaple4827.github.io/gable-chat/",
       "added": 1798756532000,
       "packageName": "io.github.quietmaple4827.gable",
-      "lastUpdated": 1798903983000,
+      "lastUpdated": 1798909152000,
       "localized": {
         "en-US": {
           "description": "All your chats, under one roof.\n\nOne chat list for WhatsApp and Telegram. Free, with no paywalls and no ads. It works entirely on your phone: there is no Gable computer in between, nothing tracks you, and no Google services are used.\n\nText, photos and videos, groups and notifications. The official apps stay installed for calls.\n\nGable Chat is an unofficial client, not affiliated with WhatsApp or Telegram. WhatsApp can ban a number for using unofficial apps.\n",
@@ -36,6 +36,77 @@
   ],
   "packages": {
     "io.github.quietmaple4827.gable": [
+      {
+        "added": 1798909152000,
+        "apkName": "io.github.quietmaple4827.gable_23.apk",
+        "hash": "b24ea4c65323153abbb888b53b8768acf753125d4bd140b2704f351bb3b12dca",
+        "hashType": "sha256",
+        "minSdkVersion": 34,
+        "nativecode": [
+          "arm64-v8a"
+        ],
+        "packageName": "io.github.quietmaple4827.gable",
+        "sig": "e9ef772afd0350b31dc5bd742ea4c5a1",
+        "signer": "bf768b88d4e65bb58e9b6f5c9f3baa2d8872065b34230cff733b480d94f1c4ac",
+        "size": 34924494,
+        "targetSdkVersion": 37,
+        "uses-permission": [
+          [
+            "android.permission.INTERNET",
+            null
+          ],
+          [
+            "android.permission.RECORD_AUDIO",
+            null
+          ],
+          [
+            "android.permission.WAKE_LOCK",
+            null
+          ],
+          [
+            "android.permission.ACCESS_NETWORK_STATE",
+            null
+          ],
+          [
+            "android.permission.POST_NOTIFICATIONS",
+            null
+          ],
+          [
+            "android.permission.USE_BIOMETRIC",
+            null
+          ],
+          [
+            "android.permission.FOREGROUND_SERVICE",
+            null
+          ],
+          [
+            "android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING",
+            null
+          ],
+          [
+            "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+            null
+          ],
+          [
+            "android.permission.RECEIVE_BOOT_COMPLETED",
+            null
+          ],
+          [
+            "android.permission.READ_SMS",
+            null
+          ],
+          [
+            "android.permission.SEND_SMS",
+            null
+          ],
+          [
+            "android.permission.READ_CONTACTS",
+            null
+          ]
+        ],
+        "versionCode": 23,
+        "versionName": "3.1"
+      },
       {
         "added": 1798903983000,
         "apkName": "io.github.quietmaple4827.gable_22.apk",

@@ -386,6 +386,14 @@ final class Store extends SQLiteOpenHelper {
         tidy();
     }
 
+    /** Moves one chat's messages into another and drops the first. */
+    void merge(String from, String to) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.execSQL("UPDATE OR IGNORE messages SET chat=? WHERE chat=?", new Object[]{to, from});
+        db.delete("messages", "chat=?", new String[]{from});
+        db.delete("chats", "key=?", new String[]{from});
+    }
+
     void forget(String service) {
         SQLiteDatabase db = getWritableDatabase();
         db.delete("messages", "chat IN (SELECT key FROM chats WHERE service=?)", new String[]{service});

@@ -680,8 +680,6 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     /** Starts a reply to m, or with null drops the one in progress. */
     private void replyWith(Store.Message m) {
-        // A text message can't quote another one.
-        if (m != null && chatKey != null && chatKey.startsWith("SMS:")) return;
         if (editing != null) {
             editing = null;
             replyBox.setText(getSharedPreferences("drafts", MODE_PRIVATE).getString(chatKey, ""));
@@ -862,7 +860,12 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         screen.addView(replyBar, gap(wide(), 10, 0));
 
         LinearLayout compose = row(10, 8);
-        compose.addView(look.button("+", false, () -> new AlertDialog.Builder(this)
+        compose.addView(look.button("+", false, () -> {
+                    if (chat.service.equals("SMS") && !service.sms.pictures()) {
+                        service.error("Picture messages are off. Turn them on in Settings.");
+                        return;
+                    }
+                    new AlertDialog.Builder(this)
                 .setItems(new String[]{"Photos and videos", "Camera"}, (d, which) -> {
                     if (which == 1) {
                         takePhoto();
@@ -870,10 +873,10 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                     }
                     startActivityForResult(new Intent(MediaStore.ACTION_PICK_IMAGES)
                             .putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 10), 2);
-                }).show()),
+                }).show();
+                }),
                 new LinearLayout.LayoutParams(look.dp(48), look.dp(48)));
         compose.getChildAt(0).setContentDescription("Send a photo or video");
-        if (chat.service.equals("SMS")) compose.getChildAt(0).setVisibility(View.GONE);
         EditText message = replyBox = look.field("Message", InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         message.setMaxLines(5);
@@ -1050,7 +1053,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
     private void pickChat(String heading, boolean media, java.util.function.Consumer<Store.Chat> chosen) {
         List<Store.Chat> chats = service.store.chats();
         // Text messages by SMS carry words only.
-        chats.removeIf(c -> media && c.service.equals("SMS"));
+        chats.removeIf(c -> media && c.service.equals("SMS") && !service.sms.pictures());
         List<Store.Chat> shown = new java.util.ArrayList<>(chats);
         LinearLayout box = column();
         EditText find = look.field("Search chats", plainText());
@@ -1274,7 +1277,7 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         }
         if (!all) {
-            if (!sms) sheetRow(sheet, "\u21a9  Reply", look.text, () -> {
+            sheetRow(sheet, "\u21a9  Reply", look.text, () -> {
                 dialog.dismiss();
                 replyWith(m);
             });
@@ -1800,7 +1803,11 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         caption.setMaxLines(3);
         LinearLayout body = column();
         body.addView(strip);
-        if (!chat.service.equals("SMS")) body.addView(caption, inset());
+        body.addView(caption, inset());
+        if (chat.service.equals("SMS")) {
+            body.addView(look.label("Sends as a picture message (MMS). Your carrier may charge.",
+                    13, look.muted, false), inset());
+        }
         new AlertDialog.Builder(this)
                 .setTitle("Send " + what + " to " + chat.title + "?")
                 .setView(body)
@@ -1915,16 +1922,23 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
 
     // New chat: pick a person, then a service they are on.
 
+    private TextView newTitle;
+    private EditText newSearch;
+    private View newGroup;
+
     private void buildNew() {
         search = "";
         LinearLayout screen = column();
-        screen.addView(header("New chat", 24, true));
-        EditText find = look.field("Search contacts", plainText());
+        LinearLayout top = header("New chat", 24, true);
+        newTitle = (TextView) top.getChildAt(top.getChildCount() - 1);
+        screen.addView(top);
+        EditText find = newSearch = look.field("Search contacts", plainText());
         screen.addView(find, inset());
         onType(find, this::fillNew);
         LinearLayout.LayoutParams below = inset();
         below.topMargin = look.dp(8);
-        screen.addView(look.button("New group", false, this::startGroup), below);
+        newGroup = look.button("New group", false, this::startGroup);
+        screen.addView(newGroup, below);
         contactRows = new Rows<>(this::contactRow);
         ListView list = listView(contactRows);
         list.setOnItemClickListener((p, v, i, id) -> pick(contactRows.getItem(i)));
@@ -1954,6 +1968,10 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         if (service.telegram != null && service.telegram.ready()) {
             tags.add("TG");
             names.add("Create a Telegram group");
+        }
+        if (service.sms.ready() && service.sms.pictures()) {
+            tags.add("SMS");
+            names.add("Start a text group");
         }
         if (tags.isEmpty()) {
             service.error("Not connected yet");
@@ -2006,7 +2024,9 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         if (groupService != null) {
             String id = c.ids.get(groupService);
             if (!members.remove(id)) members.add(id);
-            fillNew();
+            // Ready for the next name; clearing the box redraws the list.
+            if (newSearch.length() > 0) newSearch.setText("");
+            else fillNew();
             return;
         }
         picked = c;
@@ -2028,12 +2048,27 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         contactRows.show(list);
 
         sheet.removeAllViews();
+        newTitle.setText(groupService != null ? "Add people" : "New chat");
+        newGroup.setVisibility(groupService != null ? View.GONE : View.VISIBLE);
         if (groupService != null) {
             sheet.setPadding(look.dp(20), look.dp(8), look.dp(20), look.dp(16));
             sheet.addView(look.label(serviceName(groupService) + " group \u00b7 " + members.size()
                     + " chosen", 14, look.muted, false));
             if (!members.isEmpty()) {
-                sheet.addView(look.button("Next", true, this::nameGroup), gap(wide(), 0, 8));
+                List<String> chosen = new ArrayList<>();
+                for (Contact one : service.contacts.values()) {
+                    if (members.contains(one.ids.get(groupService))) chosen.add(one.name);
+                }
+                sheet.addView(look.label(TextUtils.join(", ", chosen), 14, look.text, false));
+                sheet.addView(look.button("Next", true, () -> {
+                    if (!groupService.equals("SMS")) {
+                        nameGroup();
+                        return;
+                    }
+                    // Text groups have no name.
+                    String key = service.sms.chatWith(new java.util.HashSet<>(members));
+                    if (key != null) open(key);
+                }), gap(wide(), 0, 8));
             }
             return;
         }
@@ -2051,6 +2086,12 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         if (c.ids.containsKey("TG") && service.telegram != null) {
             sheet.addView(look.button("Send to their Telegram", false,
                     () -> service.telegram.startChat(c.ids.get("TG"))), gap(wide(), 0, 10));
+        }
+        if (c.ids.containsKey("SMS") && service.sms.ready()) {
+            sheet.addView(look.button("Send to their SMS", false, () -> {
+                String key = service.sms.chatWith(java.util.Collections.singleton(c.ids.get("SMS")));
+                if (key != null) open(key);
+            }), gap(wide(), 0, 10));
         }
         sheet.addView(look.label("Only services this person is on are shown.", 13, look.muted, false),
                 gap(wide(), 0, 10));
@@ -2106,10 +2147,6 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                         gap(wide(), 0, 8));
             }
         }
-        smsRow = null;
-        if (SmsConnector.built(this)) {
-            smsRow = settingRow(connections, "SMS (test)", "", this::smsSwitch);
-        }
         tgRow = settingRow(connections, "Telegram", "", () -> {
             tgOpen = !tgOpen;
             built = "";
@@ -2121,6 +2158,20 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
             connections.addView(inner, gap(wide(), 0, 4));
             inner.addView(tgStatus);
             telegramControls(inner);
+        }
+        smsRow = null;
+        if (SmsConnector.built(this)) {
+            smsRow = settingRow(connections, "SMS", "", this::smsSwitch);
+            if (service.sms.ready()) {
+                // Set in from the edge, so these read as belonging to SMS.
+                LinearLayout under = column();
+                under.setPadding(look.dp(20), 0, 0, 0);
+                connections.addView(under, wide());
+                settingRow(under, "Picture & group messages",
+                        service.sms.pictures() ? "On" : "Off", this::picturesSwitch);
+                toggle(under, "Notify me about texts", "sms_notify", false);
+                settingRow(under, "Turn off RCS chats", "\u203a", this::rcsNotice);
+            }
         }
         if (!SmsConnector.built(this)) {
             // Not released yet: shown greyed out, and does nothing.
@@ -2238,6 +2289,48 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
         return tag.equals("WA") ? "WhatsApp" : tag.equals("SMS") ? "SMS" : "Telegram";
     }
 
+    private static final String RCS = "Turn off RCS chats to see all your texts here. Your messages "
+            + "app may send some as \"RCS chats\", which Android doesn't let other apps read, so "
+            + "they would be missing from Gable with no warning. Turning RCS off loses typing "
+            + "indicators, read receipts and sharper pictures in texts. Older RCS chats may still "
+            + "not appear.";
+
+    private void rcsNotice() {
+        new AlertDialog.Builder(this).setTitle("RCS chats").setMessage(RCS)
+                .setNegativeButton("Close", null)
+                .setPositiveButton("Open messages app", (d, w) -> openMessages())
+                .show();
+    }
+
+    private void openMessages() {
+        try {
+            startActivity(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN,
+                    Intent.CATEGORY_APP_MESSAGING).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (android.content.ActivityNotFoundException e) {
+            service.error("Open your messages app from the home screen");
+        }
+    }
+
+    private void picturesSwitch() {
+        android.content.SharedPreferences app = getSharedPreferences("app", MODE_PRIVATE);
+        Runnable flip = () -> {
+            app.edit().putBoolean("mms", !service.sms.pictures()).apply();
+            built = "";
+            render();
+        };
+        if (service.sms.pictures()) {
+            flip.run();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Send picture and group texts?")
+                .setMessage("These are MMS, and your carrier may charge for each one. To control "
+                        + "downloading incoming ones, use your messages app (Auto-download MMS). "
+                        + "WhatsApp or Telegram send pictures over data or Wi-Fi instead.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Turn on", (d, w) -> flip.run())
+                .show();
+    }
+
     private void smsSwitch() {
         AlertDialog.Builder dialog = new AlertDialog.Builder(this).setNegativeButton("Cancel", null);
         if (service.sms.ready()) {
@@ -2246,11 +2339,11 @@ public class MainActivity extends Activity implements ConnectorService.Listener 
                     .setPositiveButton("Turn off", (d, w) -> service.sms.turnOff());
         } else {
             dialog.setTitle("Show your texts in Gable?")
-                    .setMessage("Your current SMS app stays in charge and still gives the "
-                            + "notifications, so no text can get lost. Gable reads your texts and "
-                            + "contact names on this phone, and can reply.\n\nPlain text only for "
-                            + "now. SMS is not encrypted, and your mobile plan may charge for "
-                            + "texts.")
+                    .setMessage("Your current messages app stays in charge, so no text can get lost. "
+                            + "Gable reads your texts and contact names on this phone, and can "
+                            + "reply. SMS is not encrypted, and your mobile plan may charge.\n\n"
+                            + RCS)
+                    .setNeutralButton("Open messages app", (d, w) -> openMessages())
                     .setPositiveButton("Turn on",
                             (d, w) -> requestPermissions(SmsConnector.PERMISSIONS, 3));
         }
